@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quêtes du Monarque - Sano</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background-color: #050b14;
+            color: #e2e8f0;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .system-container {
+            width: 100%;
+            max-width: 550px;
+            background: rgba(10, 15, 30, 0.95);
+            border: 2px solid #3b82f6;
+            box-shadow: 0 0 30px rgba(59, 130, 246, 0.4);
+            border-radius: 12px;
+            padding: 25px;
+            text-align: left;
+        }
+        .system-alert { color: #60a5fa; font-weight: bold; letter-spacing: 2px; font-size: 0.85rem; margin-bottom: 8px; text-align: center; }
+        .system-header h1 { font-size: 1.3rem; color: #ffffff; text-shadow: 0 0 10px #3b82f6; margin-bottom: 20px; text-align: center; }
+        .quest-card {
+            background: rgba(30, 58, 138, 0.2);
+            border: 1px solid #2563eb;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            font-size: 0.85rem;
+            line-height: 1.6;
+        }
+        .quest-card span { color: #60a5fa; font-weight: bold; }
+        .sys-btn {
+            background: linear-gradient(135deg, #1e40af, #3b82f6);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 1rem;
+            font-weight: bold;
+            font-family: inherit;
+            border-radius: 6px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 15px;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.4);
+            transition: 0.3s;
+            text-align: center;
+        }
+        .sys-btn:hover { background: linear-gradient(135deg, #1d4ed8, #60a5fa); box-shadow: 0 0 20px rgba(96, 165, 250, 0.8); }
+        .back-btn { background: #374151; margin-top: 10px; }
+        .back-btn:hover { background: #4b5563; }
+
+        /* Style de la modale bonus 40% */
+        #penalty-modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(2, 6, 23, 0.95);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+        .modal-content {
+            background: #090d16;
+            border: 2px solid #ef4444;
+            box-shadow: 0 0 30px rgba(239, 68, 68, 0.6);
+            border-radius: 12px;
+            padding: 25px;
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+        }
+        .modal-title { color: #ef4444; font-size: 1.1rem; font-weight: bold; margin-bottom: 15px; text-shadow: 0 0 8px #ef4444; }
+        .modal-text { font-size: 0.85rem; color: #cbd5e1; margin-bottom: 20px; line-height: 1.6; }
+        .modal-btns { display: flex; gap: 10px; }
+        .btn-accept { background: linear-gradient(135deg, #059669, #10b981) !important; }
+        .btn-refuse { background: linear-gradient(135deg, #b91c1c, #ef4444) !important; }
+    </style>
+</head>
+<body>
+    <div class="system-container">
+        <p class="system-alert" id="system-day-title">[MISSIONS QUOTIDIENNES DU SYSTEME]</p>
+        <div class="system-header">
+            <h1 id="page-title">Protocoles d'Entraînement</h1>
+        </div>
+        
+        <div class="quest-card" id="quest-container">
+            <p><span>1. Exercice Principal :</span> <span id="q1">Chargement...</span></p>
+            <p><span>2. Cardio / Endurance :</span> <span id="q2">Chargement...</span></p>
+            <p><span>3. Vitesse & Agilité :</span> <span id="q3">Chargement...</span></p>
+            <p style="margin-top: 10px; color: #93c5fd;" id="reward-text"><span>Récompense :</span> Calcul...</p>
+        </div>
+
+        <button id="validate-all-btn" class="sys-btn">Valider la Quête Quotidienne</button>
+        <button class="sys-btn back-btn" onclick="window.location.href='menu.html'"><- Retour au Menu</button>
+    </div>
+
+    <!-- Modale Quête Bonus 40% -->
+    <div id="penalty-modal">
+        <div class="modal-content">
+            <div class="modal-title">⚠️ [ALERTE DU SYSTÈME] - QUÊTE BONUS</div>
+            <div class="modal-text">
+                "Le faible meurt s'il n'évolue pas. Une surcharge inattendue est détectée. Acceptez-vous de doubler l'intensité de vos séries ?"
+            </div>
+            <div class="modal-btns">
+                <button class="sys-btn btn-accept" id="btn-accept-bonus">ACCEPTER</button>
+                <button class="sys-btn btn-refuse" id="btn-refuse-bonus">REFUSER</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const validateBtn = document.getElementById("validate-all-btn");
+            const modal = document.getElementById("penalty-modal");
+            const btnAccept = document.getElementById("btn-accept-bonus");
+            const btnRefuse = document.getElementById("btn-refuse-bonus");
+
+            // Gestion du mois et de la difficulté incrémentielle mensuelle
+            let data = JSON.parse(localStorage.getItem('player_data')) || {
+                name: "Sano", level: 1, xp: 0, max_xp: 100, gold: 150, str: 10, endurance: 10, agility: 10, creationDate: new Date().toISOString()
+            };
+
+            let start = new Date(data.creationDate || Date.now());
+            let now = new Date();
+            let monthsPassed = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
+            let currentMonth = Math.max(1, monthsPassed + 1);
+
+            let difficultyMultiplier = 1 + (currentMonth - 1) * 0.2;
+            let dayOfWeek = now.getDay();
+
+            if (dayOfWeek === 0) {
+                document.getElementById("system-day-title").textContent = "[JOUR DE REPOS DU SYSTÈME]";
+                document.getElementById("page-title").textContent = "Sanctuaire de Récupération";
+                document.getElementById("quest-container").innerHTML = `
+                    <p style="color: #34d399; text-align: center; font-weight: bold; font-size: 1rem; line-height: 1.8;">
+                        💤 DIMANCHE : REPOS TOTAL 💤<br><br>
+                        Le Système verrouille les quêtes d'entraînement aujourd'hui pour permettre la régénération des fibres musculaires du Monarque. Aucune dérogation permise jusqu'au lendemain.
+                    </p>
+                `;
+                validateBtn.style.display = "none";
+                return;
+            }
+
+            let basePompes = 25, baseGainage = 3, baseSquats = 20;
+            let nomExo1 = "Pompes", nomExo2 = "Gainage", nomExo3 = "Squats sautés";
+
+            if (dayOfWeek === 1) { basePompes = 30; baseSquats = 25; }
+            else if (dayOfWeek === 2) { nomExo1 = "Tractions / Dips"; basePompes = 20; }
+            else if (dayOfWeek === 3) { basePompes = 35; baseSquats = 30; }
+            else if (dayOfWeek === 4) { nomExo1 = "Pompes Diamant"; basePompes = 25; }
+            else if (dayOfWeek === 5) { nomExo1 = "Pompes Explosives"; basePompes = 40; }
+            else if (dayOfWeek === 6) { nomExo1 = "Burpees & Résistance"; basePompes = 30; baseSquats = 35; }
+
+            let repPompes = Math.round(basePompes * difficultyMultiplier);
+            let repSquats = Math.round(baseSquats * difficultyMultiplier);
+            let repGainage = Math.round((baseGainage + (currentMonth - 1)) * 10) / 10;
+
+            document.getElementById("q1").textContent = `4 Séries de ${repPompes} Répétitions (${nomExo1}) [Mois ${currentMonth}]`;
+            document.getElementById("q2").textContent = `3 Séries de ${repGainage} Minutes (Gainage / Cardio)`;
+            document.getElementById("q3").textContent = `3 Séries de ${repSquats} Répétitions (${nomExo3})`;
+            document.getElementById("reward-text").innerHTML = `<span>Récompense :</span> +90 XP | +2 STR, +2 END, +2 AGI`;
+
+            validateBtn.addEventListener("click", () => {
+                let declencherBonus = Math.random() < 0.40;
+                if (declencherBonus) {
+                    modal.style.display = "flex";
+                } else {
+                    validerQuotidienne(false);
+                }
+            });
+
+            btnAccept.addEventListener("click", () => {
+                modal.style.display = "none";
+                validerQuotidienne(true);
+            });
+
+            btnRefuse.addEventListener("click", () => {
+                modal.style.display = "none";
+                data.str = Math.max(5, data.str - 2);
+                data.endurance = Math.max(5, data.endurance - 2);
+                localStorage.setItem('player_data', JSON.stringify(data));
+
+                alert("❌ [PÉNALITÉ] Refus de la quête bonus. Perte de -2 STR et -2 END !");
+                window.location.href = 'evolution.html';
+            });
+
+            function validerQuotidienne(isBonus) {
+                let xpGain = isBonus ? 180 : 90;
+                let statGain = isBonus ? 4 : 2;
+                let goldGain = isBonus ? 50 : 20;
+
+                data.xp += xpGain;
+                data.gold += goldGain;
+                data.str += statGain;
+                data.endurance += statGain;
+                data.agility += statGain;
+
+                let levelUps = 0;
+                let maxXP = data.max_xp || 100;
+
+                // Boucle pour gérer si le gain fait sauter plusieurs niveaux d'un coup
+                while (data.xp >= maxXP) {
+                    data.xp -= maxXP;
+                    data.level += 1;
+                    levelUps += 1;
+                    maxXP += 50; // Augmente le palier requis pour le niveau suivant
+                }
+                data.max_xp = maxXP;
+
+                localStorage.setItem('player_data', JSON.stringify(data));
+
+                let levelUpMsg = levelUps > 0 
+                    ? `\n\n👑 LEVEL UP ! Le Monarque a gagné ${levelUps} niveau(x) ! Niveau actuel : ${data.level} !` 
+                    : "";
+
+                alert(`Quête validée avec succès ! +${xpGain} XP, +${goldGain} Or, +${statGain} STR, +${statGain} END, +${statGain} AGI.` + levelUpMsg);
+                window.location.href = 'evolution.html';
+            }
+        });
+    </script>
+</body>
+</html>

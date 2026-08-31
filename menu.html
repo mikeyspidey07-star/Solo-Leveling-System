@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tableau de Bord - Système du Monarque</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #050b14;
+            color: #e2e8f0;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .system-container {
+            width: 100%;
+            max-width: 500px;
+            background: rgba(10, 15, 30, 0.95);
+            border: 2px solid #3b82f6;
+            box-shadow: 0 0 30px rgba(59, 130, 246, 0.6);
+            border-radius: 12px;
+            padding: 25px;
+            text-align: center;
+        }
+        .system-alert {
+            color: #60a5fa;
+            font-weight: bold;
+            letter-spacing: 2px;
+            font-size: 0.85rem;
+            margin-bottom: 15px;
+        }
+        .system-header h1 {
+            font-size: 1.4rem;
+            color: #ffffff;
+            text-shadow: 0 0 10px #3b82f6;
+            margin-bottom: 25px;
+        }
+        .button-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .sys-btn {
+            background: linear-gradient(135deg, #1e40af, #3b82f6);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            font-family: inherit;
+            border-radius: 6px;
+            cursor: pointer;
+            width: 100%;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
+            transition: 0.3s;
+            text-align: left;
+        }
+        .sys-btn:hover {
+            background: linear-gradient(135deg, #2563eb, #60a5fa);
+            box-shadow: 0 0 25px rgba(96, 165, 250, 0.8);
+        }
+        .back-btn {
+            background: linear-gradient(135deg, #374151, #4b5563) !important;
+            box-shadow: none !important;
+            text-align: center !important;
+            margin-top: 10px;
+        }
+        .back-btn:hover {
+            background: linear-gradient(135deg, #4b5563, #6b7280) !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="system-container">
+        <p class="system-alert">[MENU PRINCIPAL DU MONARQUE]</p>
+        <div class="system-header">
+            <h1>Sélectionnez une option</h1>
+        </div>
+
+        <div class="button-group">
+            <button class="sys-btn" onclick="openPage('stats.html')">1. Statuts & Attributs</button>
+            <button class="sys-btn" onclick="openPage('quests.html')">2. Quêtes Quotidiennes</button>
+            <button class="sys-btn" onclick="openPage('dungeons.html')">3. Portes & Donjons</button>
+            <button class="sys-btn" onclick="openPage('shop.html')">4. Boutique du Système</button>
+            <button class="sys-btn" onclick="window.location.href='evolution.html'">5. Évolution & Statistiques du Monarque</button>
+            <button class="sys-btn back-btn" onclick="openPage('index.html')"><- Retour à l'accueil</button>
+        </div>
+    </div>
+
+    <script>
+        function openPage(pageName) {
+            window.location.href = pageName;
+        }
+    </script>
+</body>
+</html>

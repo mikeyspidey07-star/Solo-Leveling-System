@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boutique du Système - Sano</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            background-color: #050b14; 
+            color: #e2e8f0; 
+            font-family: 'Courier New', Courier, monospace; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            min-height: 100vh; 
+            padding: 20px;
+        }
+        .system-container { 
+            width: 100%; 
+            max-width: 600px; 
+            background: rgba(10, 15, 30, 0.95); 
+            border: 2px solid #f59e0b; 
+            box-shadow: 0 0 30px rgba(245, 158, 11, 0.4); 
+            border-radius: 12px; 
+            padding: 25px; 
+            text-align: center; 
+        }
+        .system-header h1 { font-size: 1.4rem; color: #ffffff; text-shadow: 0 0 10px #f59e0b; margin-bottom: 10px; }
+        .gold-display {
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px dashed #f59e0b;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            color: #fbbf24;
+            font-weight: bold;
+        }
+        .shop-card {
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid #475569;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .shop-info { text-align: left; }
+        .shop-info h3 { color: #f59e0b; font-size: 1rem; margin-bottom: 4px; }
+        .shop-info p { font-size: 0.85rem; color: #94a3b8; }
+        
+        .buy-btn { 
+            background: linear-gradient(135deg, #d97706, #f59e0b); 
+            color: white; border: none; padding: 10px 15px; 
+            font-weight: bold; font-family: inherit; 
+            border-radius: 6px; cursor: pointer; transition: 0.3s; 
+        }
+        .buy-btn:hover { background: linear-gradient(135deg, #f59e0b, #fbbf24); box-shadow: 0 0 15px rgba(245, 158, 11, 0.6); }
+        
+        .sys-btn { 
+            background: linear-gradient(135deg, #334155, #475569); 
+            color: white; border: none; padding: 10px; 
+            font-weight: bold; font-family: inherit; 
+            border-radius: 6px; cursor: pointer; width: 100%; 
+            margin-top: 15px; transition: 0.3s; 
+        }
+        .sys-btn:hover { background: linear-gradient(135deg, #475569, #64748b); }
+    </style>
+</head>
+<body>
+    <div class="system-container">
+        <h1>[BOUTIQUE DU SYSTÈME]</h1>
+        
+        <!-- Affichage de l'or du joueur -->
+        <div class="gold-display">
+            🪙 Pièces d'Or : <span id="player-gold">100</span> Or
+        </div>
+
+        <!-- Article : Clé de Donjon -->
+        <div class="shop-card">
+            <div class="shop-info">
+                <h3>🔑 Clé de Donjon</h3>
+                <p>Permet d'ouvrir et de franchir une porte instanciée.</p>
+            </div>
+            <button class="buy-btn" onclick="acheterCle(50)">Acheter (50 Or)</button>
+        </div>
+
+        <button class="sys-btn" onclick="window.location.href='menu.html'"><- Retour au Menu</button>
+    </div>
+
+    <script>
+        // Initialisation de l'or et des clés si inexistants dans le localStorage
+        if (localStorage.getItem("playerGold") === null) {
+            localStorage.setItem("playerGold", 100); // Or de départ par défaut
+        }
+        if (localStorage.getItem("playerKeys") === null) {
+            localStorage.setItem("playerKeys", 3);
+        }
+
+        // Mettre à jour l'affichage de l'or
+        function mettreAJourAffichage() {
+            document.getElementById("player-gold").textContent = localStorage.getItem("playerGold");
+        }
+
+        function acheterCle(prix) {
+            let orActuel = parseInt(localStorage.getItem("playerGold"));
+            let clesActuelles = parseInt(localStorage.getItem("playerKeys"));
+
+            if (orActuel >= prix) {
+                orActuel -= prix;
+                clesActuelles += 1;
+
+                localStorage.setItem("playerGold", orActuel);
+                localStorage.setItem("playerKeys", clesActuelles);
+
+                mettreAJourAffichage();
+                alert("[SYSTÈME] Achat réussi ! Une clé a été ajoutée à votre inventaire. 🔑✨");
+            } else {
+                alert("[SYSTÈME] Fonds insuffisants, Monarque ! Vous avez besoin de plus d'or.");
+            }
+        }
+
+        mettreAJourAffichage();
+    </script>
+</body>
+</html>

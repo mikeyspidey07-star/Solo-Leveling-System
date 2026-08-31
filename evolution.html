@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Évolution du Monarque - Sano</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background-color: #050b14;
+            color: #e2e8f0;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .system-container {
+            width: 100%;
+            max-width: 600px;
+            background: rgba(10, 15, 30, 0.95);
+            border: 2px solid #3b82f6;
+            box-shadow: 0 0 30px rgba(59, 130, 246, 0.4);
+            border-radius: 12px;
+            padding: 25px;
+            text-align: left;
+        }
+        .system-alert { color: #60a5fa; font-weight: bold; letter-spacing: 2px; font-size: 0.85rem; margin-bottom: 8px; text-align: center; }
+        .system-header h1 { font-size: 1.3rem; color: #ffffff; text-shadow: 0 0 10px #3b82f6; margin-bottom: 20px; text-align: center; }
+        .stat-card {
+            background: rgba(30, 58, 138, 0.2);
+            border: 1px solid #2563eb;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            font-size: 0.85rem;
+            line-height: 1.8;
+        }
+        .stat-card span { color: #60a5fa; font-weight: bold; }
+        .sys-btn {
+            background: linear-gradient(135deg, #1e40af, #3b82f6);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 1rem;
+            font-weight: bold;
+            font-family: inherit;
+            border-radius: 6px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 15px;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.4);
+            transition: 0.3s;
+            text-align: center;
+        }
+        .sys-btn:hover { background: linear-gradient(135deg, #1d4ed8, #60a5fa); box-shadow: 0 0 20px rgba(96, 165, 250, 0.8); }
+        .back-btn { background: #374151; }
+        .back-btn:hover { background: #4b5563; }
+    </style>
+</head>
+<body>
+    <div class="system-container">
+        <p class="system-alert">[REGISTRE D'ÉVOLUTION DU MONARQUE]</p>
+        <div class="system-header">
+            <h1>Statistiques & Historique</h1>
+        </div>
+        
+        <div class="stat-card" id="evo-display">
+            <p><span>Nom :</span> <span id="p-name">Sano</span></p>
+            <p><span>Date de Début :</span> <span id="p-start-date-text" style="color: #f59e0b;">Chargement...</span></p>
+            <p style="margin-top: 5px;"><span>Niveau Actuel :</span> <span id="p-level">1</span></p>
+            <p><span>Rang :</span> <span id="p-rank">[E]</span></p>
+            <p><span>XP Total Accumulé :</span> <span id="p-xp">0</span> XP</p>
+            <p><span>Pièces d'Or :</span> <span id="p-gold">0</span> Or</p>
+            <p><span>Mois d'Entraînement :</span> <span id="p-month">Mois 1</span></p>
+        </div>
+
+        <button class="sys-btn back-btn" onclick="window.location.href='menu.html'"><- Retour au Menu</button>
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            let data = JSON.parse(localStorage.getItem('player_data')) || {
+                name: "Sano", level: 1, xp: 0, gold: 150, rank: "[E]"
+            };
+
+            // Si la date de début n'existe pas encore, on la fixe définitivement à aujourd'hui
+            if (!data.creationDate) {
+                data.creationDate = new Date().toISOString().split('T')[0];
+                localStorage.setItem('player_data', JSON.stringify(data));
+            }
+
+            // --- MISE À JOUR AUTOMATIQUE DU RANG SELON LE NIVEAU ---
+            if (data.level >= 50) {
+                data.rank = "[S]";
+            } else if (data.level >= 45) {
+                data.rank = "[A]";
+            } else if (data.level >= 30) {
+                data.rank = "[B]";
+            } else if (data.level >= 20) {
+                data.rank = "[C]";
+            } else if (data.level >= 5) {
+                data.rank = "[D]";
+            } else {
+                data.rank = "[E]";
+            }
+            localStorage.setItem('player_data', JSON.stringify(data));
+            // --------------------------------------------------------
+
+            // Affichage des données
+            document.getElementById("p-name").textContent = data.name || "Sano";
+            document.getElementById("p-level").textContent = data.level;
+            document.getElementById("p-rank").textContent = data.rank || "[E]";
+            document.getElementById("p-xp").textContent = data.xp;
+            document.getElementById("p-gold").textContent = data.gold;
+            document.getElementById("p-start-date-text").textContent = data.creationDate;
+
+            // Calcul figé et automatique du mois d'entraînement selon la date de début
+            let start = new Date(data.creationDate);
+            let now = new Date();
+            let monthsPassed = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
+            let currentMonth = Math.max(1, monthsPassed + 1);
+
+            document.getElementById("p-month").textContent = `Mois ${currentMonth} (Difficulté : +${(currentMonth - 1) * 20}%)`;
+        });
+    </script>
+</body>
+</html>

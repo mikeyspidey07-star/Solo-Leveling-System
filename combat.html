@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zone de Combat - Système du Monarque</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            background-color: #050b14; 
+            color: #e2e8f0; 
+            font-family: 'Courier New', Courier, monospace; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            min-height: 100vh; 
+            padding: 15px;
+        }
+        .system-container { 
+            width: 100%; 
+            max-width: 950px; 
+            background: rgba(10, 15, 30, 0.95); 
+            border: 2px solid #ef4444; 
+            box-shadow: 0 0 25px rgba(239, 68, 68, 0.4); 
+            border-radius: 12px; 
+            padding: 20px; 
+            text-align: center; 
+        }
+        .system-header h1 { font-size: 1.3rem; color: #ffffff; text-shadow: 0 0 10px #ef4444; margin-bottom: 2px; }
+        .system-sub { color: #f87171; font-size: 0.8rem; letter-spacing: 2px; margin-bottom: 15px; font-weight: bold; }
+        
+        .arena-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.5fr;
+            gap: 15px;
+            margin-bottom: 15px;
+            align-items: stretch;
+        }
+        
+        .combat-card {
+            background: rgba(5, 11, 20, 0.9);
+            border: 1px solid #b91c1c;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: left;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .card-title { color: #f87171; font-weight: bold; margin-bottom: 10px; font-size: 0.9rem; border-bottom: 1px solid #7f1d1d; padding-bottom: 4px; }
+        .stat-line { font-size: 0.85rem; margin-bottom: 5px; display: flex; justify-content: space-between; }
+        .stat-value { font-weight: bold; color: #facc15; }
+
+        .boss-image-container {
+            width: 100%;
+            height: 200px;
+            border: 1px solid #b91c1c;
+            border-radius: 6px;
+            overflow: hidden;
+            margin-bottom: 10px;
+            background: #000;
+        }
+        .boss-img { width: 100%; height: 100%; object-fit: cover; }
+
+        .battle-log {
+            background: #020617;
+            border: 1px dashed #ef4444;
+            border-radius: 6px;
+            padding: 10px;
+            font-size: 0.8rem;
+            color: #cbd5e1;
+            margin-bottom: 15px;
+            min-height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .sys-btn { 
+            background: linear-gradient(135deg, #b91c1c, #ef4444); 
+            color: white; border: none; padding: 10px 15px; 
+            font-size: 0.95rem; font-weight: bold; font-family: inherit; 
+            border-radius: 6px; cursor: pointer; width: 100%; 
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.5); transition: 0.3s; 
+        }
+        .sys-btn:hover { background: linear-gradient(135deg, #dc2626, #f87171); box-shadow: 0 0 20px rgba(248, 113, 113, 0.8); }
+        .back-btn { background: linear-gradient(135deg, #334155, #475569) !important; box-shadow: none !important; margin-top: 8px; }
+    </style>
+</head>
+<body>
+    <div class="system-container">
+        <h1>[ZONE DE COMBAT]</h1>
+        <p class="system-sub" id="boss-subtitle">Affrontement en Cours...</p>
+
+        <div class="arena-grid">
+            <div class="combat-card">
+                <div>
+                    <div class="card-title">🛡️ Monarque : <span id="p-name-box">Sano</span> (Niv. <span id="p-lvl">1</span>)</div>
+                    <div style="margin-top: 10px;">
+                        <div class="stat-line"><span>Force (STR) :</span> <span class="stat-value" id="p-force">0</span></div>
+                        <div class="stat-line"><span>Endurance (END) :</span> <span class="stat-value" id="p-endurance">0</span></div>
+                        <div class="stat-line"><span>Agilité (AGI) :</span> <span class="stat-value" id="p-agilite">0</span></div>
+                        <div class="stat-line"><span>PV :</span> <span class="stat-value" id="p-pv">0</span></div>
+                    </div>
+                </div>
+                <div style="font-size: 0.7rem; color: #64748b; text-align: center; margin-top: 15px;" id="player-status">
+                    Statut : Prêt au combat.
+                </div>
+            </div>
+
+            <div class="combat-card">
+                <div>
+                    <div class="card-title">⚔️ Boss : <span id="b-nom">Inconnu</span></div>
+                    <div class="boss-image-container">
+                        <img id="b-img" src="" alt="Image du Boss" class="boss-img">
+                    </div>
+                </div>
+                <div>
+                    <div class="stat-line"><span>Force :</span> <span class="stat-value" id="b-force">0</span></div>
+                    <div class="stat-line"><span>Agilité :</span> <span class="stat-value" id="b-agilite">0</span></div>
+                    <div class="stat-line"><span>PV :</span> <span class="stat-value" id="b-pv">0</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="battle-log" id="battle-result">
+            [SYSTÈME] Le boss vous fait face. Préparez-vous à l'assaut.
+        </div>
+
+        <button class="sys-btn" id="action-btn" onclick="executerCombat()">Lancer l'Assaut</button>
+        <button class="sys-btn back-btn" onclick="window.location.href='dungeons.html'">Quitter et Retourner aux Portes</button>
+    </div>
+
+    <script>
+        // 1. Chargement unifié des données joueur depuis localStorage
+        let playerData = JSON.parse(localStorage.getItem('player_data')) || {
+            name: "Sano", level: 1, rank: "[E]", xp: 0, max_xp: 100, str: 10, endurance: 10, agility: 10
+        };
+
+        // Calcul dynamique des PV en fonction de l'endurance et du niveau
+        let pPv = (playerData.endurance * 5) + (playerData.level * 10);
+
+        // 2. Gestion de la file d'attente des boss
+        let fileBosses = JSON.parse(localStorage.getItem("activeBossQueue")) || [];
+        let bossActuel = fileBosses.shift(); 
+
+        if (!bossActuel) {
+            alert("[SYSTÈME] Aucun boss actif ! Retour aux portes.");
+            window.location.href = "dungeons.html";
+        }
+
+        // Affichage des infos du joueur dans l'arène
+        function rafraichirAffichageJoueur() {
+            document.getElementById("p-name-box").textContent = playerData.name;
+            document.getElementById("p-lvl").textContent = playerData.level;
+            document.getElementById("p-force").textContent = playerData.str;
+            document.getElementById("p-endurance").textContent = playerData.endurance;
+            document.getElementById("p-agilite").textContent = playerData.agility;
+            document.getElementById("p-pv").textContent = pPv;
+        }
+
+        rafraichirAffichageJoueur();
+
+        // Affichage des infos du boss
+        document.getElementById("boss-subtitle").textContent = `Porte Rang ${bossActuel.rang} - ${bossActuel.nom}`;
+        document.getElementById("b-nom").textContent = bossActuel.nom;
+        document.getElementById("b-force").textContent = bossActuel.bossStats.force;
+        document.getElementById("b-agilite").textContent = bossActuel.bossStats.agilite;
+        document.getElementById("b-pv").textContent = bossActuel.bossStats.pv;
+        document.getElementById("b-img").src = bossActuel.image;
+
+        function executerCombat() {
+            let puissanceJoueur = playerData.str + playerData.endurance + playerData.agility + (pPv / 10);
+            let puissanceBoss = bossActuel.bossStats.force + bossActuel.bossStats.agilite + (bossActuel.bossStats.pv / 10);
+
+            let logDiv = document.getElementById("battle-result");
+            let btn = document.getElementById("action-btn");
+            let statusDiv = document.getElementById("player-status");
+
+            if (puissanceJoueur >= puissanceBoss) {
+                logDiv.innerHTML = `[VICTOIRE] ${bossActuel.nom} a été vaincu ! Vos attributs augmentent. ⚔️🔥`;
+                logDiv.style.color = "#34d399";
+                statusDiv.textContent = "Statut : Puissance accrue !";
+                statusDiv.style.color = "#34d399";
+                
+                // Augmentation des stats après la victoire
+                playerData.level += 1;
+                playerData.str += 5;
+                playerData.endurance += 4;
+                playerData.agility += 3;
+                playerData.xp += 50;
+
+                // Sauvegarde unique et propre dans 'player_data'
+                localStorage.setItem('player_data', JSON.stringify(playerData));
+
+                pPv = (playerData.endurance * 5) + (playerData.level * 10);
+                rafraichirAffichageJoueur();
+
+                if (fileBosses.length > 0) {
+                    localStorage.setItem("activeBossQueue", JSON.stringify(fileBosses));
+                    btn.textContent = "Affronter le Boss Suivant ➡️";
+                    btn.onclick = function() { location.reload(); };
+                } else {
+                    logDiv.innerHTML += `<br>[SYSTÈME] Instance entièrement nettoyée ! Victoire totale. 🏆`;
+                    btn.textContent = "Retourner aux Portes";
+                    btn.onclick = function() { window.location.href = 'dungeons.html'; };
+                }
+            } else {
+                logDiv.innerHTML = `[ÉCHEC] Le boss vous a surclassé... Pénalité appliquée. 💀`;
+                logDiv.style.color = "#f87171";
+                statusDiv.textContent = "Statut : Affaibli...";
+                statusDiv.style.color = "#f87171";
+
+                if (playerData.level > 1) playerData.level -= 1;
+                playerData.str = Math.max(5, playerData.str - 4);
+                playerData.endurance = Math.max(5, playerData.endurance - 3);
+                playerData.agility = Math.max(3, playerData.agility - 2);
+
+                // Sauvegarde unique et propre dans 'player_data'
+                localStorage.setItem('player_data', JSON.stringify(playerData));
+
+                pPv = (playerData.endurance * 5) + (playerData.level * 10);
+                rafraichirAffichageJoueur();
+
+                btn.textContent = "Retourner aux Portes (Retraite)";
+                btn.onclick = function() { window.location.href = 'dungeons.html'; };
+            }
+        }
+    </script>
+</body>
+</html>
