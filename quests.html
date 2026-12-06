@@ -215,9 +215,9 @@
                     levelUps += 1;
                     maxXP += 50; // Augmente le palier requis pour le niveau suivant
                 }
-                data.max_xp = maxXP;
-
-                localStorage.setItem('player_data', JSON.stringify(data));
+                fetch('api_quest.php', { method:'POST', body:new URLSearchParams({ mode: isBonus ? 'bonus' : 'normal' }) })
+                .then(r => r.json()).then(res => { alert(res.error || 'Quête validée !'); location.href='evolution.html'; });
+                    
 
                 let levelUpMsg = levelUps > 0 
                     ? `\n\n👑 LEVEL UP ! Le Monarque a gagné ${levelUps} niveau(x) ! Niveau actuel : ${data.level} !` 

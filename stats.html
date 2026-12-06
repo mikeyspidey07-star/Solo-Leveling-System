@@ -1,125 +1,13 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Statuts du Monarque - Sano</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            background-color: #050b14;
-            color: #e2e8f0;
-            font-family: 'Courier New', Courier, monospace;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-        }
-        .system-container {
-            width: 100%;
-            max-width: 500px;
-            background: rgba(10, 15, 30, 0.95);
-            border: 2px solid #3b82f6;
-            box-shadow: 0 0 30px rgba(59, 130, 246, 0.6);
-            border-radius: 12px;
-            padding: 25px;
-            text-align: left;
-        }
-        .system-alert { color: #60a5fa; font-weight: bold; letter-spacing: 2px; font-size: 0.85rem; margin-bottom: 8px; text-align: center; }
-        .system-header h1 { font-size: 1.4rem; color: #ffffff; text-shadow: 0 0 10px #3b82f6; margin-bottom: 20px; text-align: center; }
-        .stats-box {
-            background: rgba(30, 58, 138, 0.2);
-            border: 1px solid #1e40af;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            line-height: 1.8;
-        }
-        .stats-box span { color: #60a5fa; font-weight: bold; }
-        .sys-btn {
-            background: linear-gradient(135deg, #374151, #4b5563);
-            color: white;
-            border: none;
-            padding: 12px 20px;
-            font-size: 1rem;
-            font-weight: bold;
-            font-family: inherit;
-            border-radius: 6px;
-            cursor: pointer;
-            width: 100%;
-            box-shadow: 0 0 10px rgba(75, 85, 99, 0.4);
-            transition: 0.3s;
-            text-align: center;
-        }
-        .sys-btn:hover { background: linear-gradient(135deg, #4b5563, #6b7280); box-shadow: 0 0 20px rgba(156, 163, 175, 0.8); }
-    </style>
-</head>
-<body>
-    <div class="system-container">
-        <p class="system-alert">[PANEL DES STATISTIQUES]</p>
-        <h1>Attributs du Monarque</h1>
-        
-        <div class="stats-box">
-            <p>Nom : <span id="p-name">Sano</span></p>
-            <p>Niveau : <span id="p-level">1</span></p>
-            <p>Rang : <span id="p-rank">[E]</span></p>
-            <p>XP Actuel : <span id="p-xp">0</span> / <span id="p-max-xp">100</span></p>
-            <hr style="border-color: #1e40af; margin: 10px 0;">
-            <p>Force (STR) : <span id="p-str">10</span></p>
-            <p>Endurance (END) : <span id="p-end">10</span></p>
-            <p>Agilité (AGI) : <span id="p-agi">10</span></p>
-        </div>
-
-        <button class="sys-btn" onclick="window.location.href='menu.html'"><- Retour au Menu</button>
-    </div>
-
-    <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            // Lecture directe de la clé unifiée 'player_data'
-            let data = JSON.parse(localStorage.getItem('player_data'));
-
-            // Si aucune donnée n'existe, on initialise une base propre
-            if (!data) {
-                data = {
-                    name: "Sano",
-                    level: 1,
-                    rank: "[E]",
-                    xp: 0,
-                    max_xp: 100,
-                    str: 10,
-                    endurance: 10,
-                    agility: 10
-                };
-                localStorage.setItem('player_data', JSON.stringify(data));
-            }
-
-            // --- MISE À JOUR AUTOMATIQUE DU RANG SELON LE NIVEAU ---
-            if (data.level >= 50) {
-                data.rank = "[S]";
-            } else if (data.level >= 35) {
-                data.rank = "[A]";
-            } else if (data.level >= 20) {
-                data.rank = "[B]";
-            } else if (data.level >= 10) {
-                data.rank = "[C]";
-            } else if (data.level >= 5) {
-                data.rank = "[D]";
-            } else {
-                data.rank = "[E]";
-            }
-            localStorage.setItem('player_data', JSON.stringify(data));
-            // --------------------------------------------------------
-
-            // Injection des valeurs dans le HTML du menu Stats
-            document.getElementById("p-name").textContent = data.name;
-            document.getElementById("p-level").textContent = data.level;
-            document.getElementById("p-rank").textContent = data.rank || "[E]";
-            document.getElementById("p-xp").textContent = data.xp;
-            document.getElementById("p-max-xp").textContent = data.max_xp || 100;
-            document.getElementById("p-str").textContent = data.str;
-            document.getElementById("p-end").textContent = data.endurance;
-            document.getElementById("p-agi").textContent = data.agility;
-        });
-    </script>
-</body>
-</html>
+fetch('api_player.php').then(r => {
+  if (r.status === 401) location.href = 'index.php';
+  return r.json();
+}).then(p => {
+  document.getElementById("p-name").textContent = p.name;
+  document.getElementById("p-level").textContent = p.level;
+  document.getElementById("p-rank").textContent = p.rank;
+  document.getElementById("p-xp").textContent = p.xp;
+  document.getElementById("p-max-xp").textContent = p.max_xp;
+  document.getElementById("p-str").textContent = p.str;
+  document.getElementById("p-end").textContent = p.endurance;
+  document.getElementById("p-agi").textContent = p.agility;
+});

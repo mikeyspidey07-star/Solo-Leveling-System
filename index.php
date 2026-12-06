@@ -1,19 +1,29 @@
 <?php
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $joueur = $_POST['joueur'];
-    $Status = $_POST['Status'];
-//Connect to the database
-    $servername = "localhost";
-    $username = "root";
-    $password = "";
-    $dbname = "mydatabase";
+require 'config.php';
+$msg = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+  $name = trim($_POST['joueur']); $pass = $_POST['password'];
+  if (isset($_POST['register'])) {
+    try {
+      $pdo->prepare("INSERT INTO players(name,password_hash) VALUES(?,?)")
+          ->execute([$name, password_hash($pass, PASSWORD_DEFAULT)]);
+      $_SESSION['pid'] = $pdo->lastInsertId();
+      header('Location: acceuil.php'); exit;
+    } catch (PDOException $e) { $msg = "Nom déjà pris par un autre joueur."; }
+  } else {
+    $s = $pdo->prepare("SELECT * FROM players WHERE name=?"); $s->execute([$name]);
+    $u = $s->fetch();
+    if ($u && password_verify($pass, $u['password_hash'])) {
+      $_SESSION['pid'] = $u['id']; header('Location: acceuil.php'); exit;
+    }
+    $msg = "Identifiants incorrects.";
+  }
 }
 ?>
-<form action="acceuil.php" method="post">
-    <label for="joueur">joueur:</label>
-    <input type="text" id="joueur" name="joueur"><br><br>
-    <label for="Status">Status:</label>
-    <input type="text" id="Status" name="Status"><br><br>
-    <input type="submit" value="Inscription">
+<form method="post">
+  <p><?= $msg ?></p>
+  <input name="joueur" placeholder="Joueur" required>
+  <input name="password" type="password" placeholder="Mot de passe" required>
+  <button name="login">Connexion</button>
+  <button name="register">Inscription</button>
 </form>
-
