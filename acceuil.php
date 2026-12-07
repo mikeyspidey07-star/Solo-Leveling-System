@@ -58,7 +58,7 @@
         <div class="system-header">
             <p class="system-alert">[ALERTE DU SYSTÈME]</p>
             <p id="current-date-display" class="system-day">[ DATE : CHARGEMENT... ]</p>
-            <h1>Bienvenue, Monarque <span id="player-name">Sano</span></h1>
+            <h1>Bienvenue, Monarque <span id="player-name"></span></h1>
         </div>
 
         <div class="image-container">
