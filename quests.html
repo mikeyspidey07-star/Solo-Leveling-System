@@ -76,8 +76,8 @@ function build(p){
   const mult=1+(month-1)*.2,d=now.getDay();
   if(d===0){$("title").textContent="[JOUR DE REPOS DU SYSTÈME]";$("main").innerHTML='<p style="color:#34d399;font-weight:bold;margin:20px 0">💤 DIMANCHE : REPOS TOTAL 💤</p>';return false}
   let bp=25,bs=20,n1="Pompes";
-  if(d===1){bp=30;bs=25}else if(d===2){n1="Pompes Larges";bp=20}else if(d===3){bp=35;bs=30}
-  else if(d===4){n1="Pompes Diamant"}else if(d===5){n1="Pompes Explosives";bp=40}else if(d===6){n1="Pompes Lentes";bp=30;bs=35}
+  if(d===1){bp=15;bs=25}else if(d===2){n1="Pompes Larges";bp=20}else if(d===3){bp=15;bs=30}
+  else if(d===4){n1="Pompes Diamant"}else if(d===5){n1="Pompes Explosives";bp=40}else if(d===6){n1="Pompes Lentes";bp=10;bs=35}
   bonusExo=n1;
   const rp=Math.round(bp*mult),rs=Math.round(bs*mult),plankSec=(3+month-1)*60;
   for(let i=1;i<=4;i++)steps.push({type:"pompes",target:rp,label:`${n1} - Série ${i}/4 : ${rp} reps`});
