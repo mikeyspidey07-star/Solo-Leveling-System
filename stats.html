@@ -1,13 +1,92 @@
-fetch('api_player.php').then(r => {
-  if (r.status === 401) location.href = 'index.php';
-  return r.json();
-}).then(p => {
-  document.getElementById("p-name").textContent = p.name;
-  document.getElementById("p-level").textContent = p.level;
-  document.getElementById("p-rank").textContent = p.rank;
-  document.getElementById("p-xp").textContent = p.xp;
-  document.getElementById("p-max-xp").textContent = p.max_xp;
-  document.getElementById("p-str").textContent = p.str;
-  document.getElementById("p-end").textContent = p.endurance;
-  document.getElementById("p-agi").textContent = p.agility;
-});
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Statuts du Monarque</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background-color: #050b14;
+            color: #e2e8f0;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        .system-container {
+            width: 100%;
+            max-width: 500px;
+            background: rgba(10, 15, 30, 0.95);
+            border: 2px solid #3b82f6;
+            box-shadow: 0 0 30px rgba(59, 130, 246, 0.6);
+            border-radius: 12px;
+            padding: 25px;
+            text-align: left;
+        }
+        .system-alert { color: #60a5fa; font-weight: bold; letter-spacing: 2px; font-size: 0.85rem; margin-bottom: 8px; text-align: center; }
+        h1 { font-size: 1.4rem; color: #ffffff; text-shadow: 0 0 10px #3b82f6; margin-bottom: 20px; text-align: center; }
+        .stats-box {
+            background: rgba(30, 58, 138, 0.2);
+            border: 1px solid #1e40af;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            line-height: 1.8;
+        }
+        .stats-box span { color: #60a5fa; font-weight: bold; }
+        .sys-btn {
+            background: linear-gradient(135deg, #374151, #4b5563);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 1rem;
+            font-weight: bold;
+            font-family: inherit;
+            border-radius: 6px;
+            cursor: pointer;
+            width: 100%;
+        }
+        .sys-btn:hover { background: linear-gradient(135deg, #4b5563, #6b7280); }
+    </style>
+</head>
+<body>
+    <div class="system-container">
+        <p class="system-alert">[PANEL DES STATISTIQUES]</p>
+        <h1>Attributs du Monarque</h1>
+
+        <div class="stats-box">
+            <p>Nom : <span id="p-name">...</span></p>
+            <p>Niveau : <span id="p-level">...</span></p>
+            <p>Rang : <span id="p-rank">...</span></p>
+            <p>XP Actuel : <span id="p-xp">0</span> / <span id="p-max-xp">100</span></p>
+            <hr style="border-color: #1e40af; margin: 10px 0;">
+            <p>Force (STR) : <span id="p-str">...</span></p>
+            <p>Endurance (END) : <span id="p-end">...</span></p>
+            <p>Agilité (AGI) : <span id="p-agi">...</span></p>
+        </div>
+
+        <button class="sys-btn" onclick="window.location.href='menu.html'"><- Retour au Menu</button>
+    </div>
+
+    <script>
+    fetch('api_Joueur.php')
+      .then(r => {
+        if (r.status === 401) { location.href = 'index.php'; return; }
+        return r.json();
+      })
+      .then(p => {
+        if (!p) return;
+        document.getElementById("p-name").textContent = p.name;
+        document.getElementById("p-level").textContent = p.level;
+        document.getElementById("p-rank").textContent = p.rank;
+        document.getElementById("p-xp").textContent = p.xp;
+        document.getElementById("p-max-xp").textContent = p.max_xp;
+        document.getElementById("p-str").textContent = p.str;
+        document.getElementById("p-end").textContent = p.endurance;
+        document.getElementById("p-agi").textContent = p.agility;
+      });
+    </script>
+</body>
+</html>

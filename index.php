@@ -22,8 +22,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 ?>
 <form method="post">
   <p><?= $msg ?></p>
-  <input name="joueur" placeholder="Joueur" required>
-  <input name="password" type="password" placeholder="Mot de passe" required>
-  <button name="login">Connexion</button>
+  <input name="joueur" placeholder="Joueur" required><br>
+  <input name="password" type="password" placeholder="Mot de passe" required><br>
+  <button name="login">Connexion</button><br>
   <button name="register">Inscription</button>
 </form>

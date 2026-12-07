@@ -1,232 +1,216 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quêtes du Monarque - Sano</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            background-color: #050b14;
-            color: #e2e8f0;
-            font-family: 'Courier New', Courier, monospace;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            padding: 20px;
-        }
-        .system-container {
-            width: 100%;
-            max-width: 550px;
-            background: rgba(10, 15, 30, 0.95);
-            border: 2px solid #3b82f6;
-            box-shadow: 0 0 30px rgba(59, 130, 246, 0.4);
-            border-radius: 12px;
-            padding: 25px;
-            text-align: left;
-        }
-        .system-alert { color: #60a5fa; font-weight: bold; letter-spacing: 2px; font-size: 0.85rem; margin-bottom: 8px; text-align: center; }
-        .system-header h1 { font-size: 1.3rem; color: #ffffff; text-shadow: 0 0 10px #3b82f6; margin-bottom: 20px; text-align: center; }
-        .quest-card {
-            background: rgba(30, 58, 138, 0.2);
-            border: 1px solid #2563eb;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 12px;
-            font-size: 0.85rem;
-            line-height: 1.6;
-        }
-        .quest-card span { color: #60a5fa; font-weight: bold; }
-        .sys-btn {
-            background: linear-gradient(135deg, #1e40af, #3b82f6);
-            color: white;
-            border: none;
-            padding: 12px 20px;
-            font-size: 1rem;
-            font-weight: bold;
-            font-family: inherit;
-            border-radius: 6px;
-            cursor: pointer;
-            width: 100%;
-            margin-top: 15px;
-            box-shadow: 0 0 10px rgba(59, 130, 246, 0.4);
-            transition: 0.3s;
-            text-align: center;
-        }
-        .sys-btn:hover { background: linear-gradient(135deg, #1d4ed8, #60a5fa); box-shadow: 0 0 20px rgba(96, 165, 250, 0.8); }
-        .back-btn { background: #374151; margin-top: 10px; }
-        .back-btn:hover { background: #4b5563; }
-
-        /* Style de la modale bonus 40% */
-        #penalty-modal {
-            display: none;
-            position: fixed;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(2, 6, 23, 0.95);
-            justify-content: center;
-            align-items: center;
-            z-index: 1000;
-            padding: 20px;
-        }
-        .modal-content {
-            background: #090d16;
-            border: 2px solid #ef4444;
-            box-shadow: 0 0 30px rgba(239, 68, 68, 0.6);
-            border-radius: 12px;
-            padding: 25px;
-            max-width: 500px;
-            width: 100%;
-            text-align: center;
-        }
-        .modal-title { color: #ef4444; font-size: 1.1rem; font-weight: bold; margin-bottom: 15px; text-shadow: 0 0 8px #ef4444; }
-        .modal-text { font-size: 0.85rem; color: #cbd5e1; margin-bottom: 20px; line-height: 1.6; }
-        .modal-btns { display: flex; gap: 10px; }
-        .btn-accept { background: linear-gradient(135deg, #059669, #10b981) !important; }
-        .btn-refuse { background: linear-gradient(135deg, #b91c1c, #ef4444) !important; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quêtes du Monarque</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#050b14;color:#e2e8f0;font-family:'Courier New',monospace;display:flex;justify-content:center;padding:15px;min-height:100vh}
+.box{width:100%;max-width:760px;background:rgba(10,15,30,.95);border:2px solid #3b82f6;box-shadow:0 0 30px rgba(59,130,246,.5);border-radius:12px;padding:20px;text-align:center;align-self:flex-start}
+.alert{color:#60a5fa;font-weight:bold;letter-spacing:2px;font-size:.85rem;margin-bottom:6px}
+h1{font-size:1.3rem;color:#fff;text-shadow:0 0 10px #3b82f6;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
+@media(max-width:640px){.grid{grid-template-columns:1fr}}
+.vid{position:relative;aspect-ratio:4/3;background:#000;border:1px solid #1e40af;border-radius:8px;overflow:hidden}
+video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.steps{text-align:left;font-size:.8rem;display:flex;flex-direction:column;gap:5px;max-height:300px;overflow:auto}
+.st{padding:6px 8px;border:1px solid #1e40af;border-radius:6px;background:rgba(30,58,138,.2)}
+.st.done{border-color:#10b981;color:#34d399}.st.cur{border-color:#facc15;color:#facc15}.st.lock{opacity:.45}
+.cnt{font-size:2rem;font-weight:bold;color:#facc15;margin:10px 0 4px}
+.log{background:#020617;border:1px dashed #3b82f6;border-radius:6px;padding:10px;font-size:.85rem;min-height:44px;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+.log.good{color:#34d399;border-color:#10b981}.log.bad{color:#f87171;border-color:#ef4444}
+.btn{background:linear-gradient(135deg,#1e40af,#3b82f6);color:#fff;border:none;padding:11px;font-size:.95rem;font-weight:bold;font-family:inherit;border-radius:6px;cursor:pointer;width:100%;margin-top:8px}
+.btn:disabled{opacity:.4;cursor:not-allowed}.ok{background:linear-gradient(135deg,#059669,#10b981)}.no{background:linear-gradient(135deg,#b91c1c,#ef4444)}.back{background:#374151}
+#modal{display:none;position:fixed;inset:0;background:rgba(2,6,23,.95);justify-content:center;align-items:center;z-index:9;padding:20px}
+.mc{background:#090d16;border:2px solid #ef4444;border-radius:12px;padding:25px;max-width:480px;width:100%;box-shadow:0 0 30px rgba(239,68,68,.6)}
+.mt{color:#ef4444;font-weight:bold;margin-bottom:12px}.mx{font-size:.85rem;color:#cbd5e1;margin-bottom:10px;line-height:1.6}
+</style>
 </head>
 <body>
-    <div class="system-container">
-        <p class="system-alert" id="system-day-title">[MISSIONS QUOTIDIENNES DU SYSTEME]</p>
-        <div class="system-header">
-            <h1 id="page-title">Protocoles d'Entraînement</h1>
-        </div>
-        
-        <div class="quest-card" id="quest-container">
-            <p><span>1. Exercice Principal :</span> <span id="q1">Chargement...</span></p>
-            <p><span>2. Cardio / Endurance :</span> <span id="q2">Chargement...</span></p>
-            <p><span>3. Vitesse & Agilité :</span> <span id="q3">Chargement...</span></p>
-            <p style="margin-top: 10px; color: #93c5fd;" id="reward-text"><span>Récompense :</span> Calcul...</p>
-        </div>
-
-        <button id="validate-all-btn" class="sys-btn">Valider la Quête Quotidienne</button>
-        <button class="sys-btn back-btn" onclick="window.location.href='menu.html'"><- Retour au Menu</button>
+<div class="box">
+  <p class="alert" id="title">[MISSIONS QUOTIDIENNES DU SYSTÈME]</p>
+  <h1>Protocoles d'Entraînement</h1>
+  <div id="main">
+    <div class="grid">
+      <div class="vid"><video id="video" playsinline muted></video><canvas id="canvas"></canvas></div>
+      <div class="steps" id="steps"></div>
     </div>
+    <div class="cnt" id="prog">-</div>
+    <div class="log" id="log">Active la caméra, place-toi de profil, corps entier visible.</div>
+    <button class="btn" id="mainBtn">Activer la caméra</button>
+    <button class="btn ok" id="validateBtn" disabled>Valider la Quête Quotidienne</button>
+  </div>
+  <button class="btn back" onclick="location.href='menu.html'"><- Retour au Menu</button>
+</div>
 
-    <!-- Modale Quête Bonus 40% -->
-    <div id="penalty-modal">
-        <div class="modal-content">
-            <div class="modal-title">⚠️ [ALERTE DU SYSTÈME] - QUÊTE BONUS</div>
-            <div class="modal-text">
-                "Le faible meurt s'il n'évolue pas. Une surcharge inattendue est détectée. Acceptez-vous de doubler l'intensité de vos séries ?"
-            </div>
-            <div class="modal-btns">
-                <button class="sys-btn btn-accept" id="btn-accept-bonus">ACCEPTER</button>
-                <button class="sys-btn btn-refuse" id="btn-refuse-bonus">REFUSER</button>
-            </div>
-        </div>
-    </div>
+<div id="modal"><div class="mc">
+  <div class="mt">⚠️ [ALERTE DU SYSTÈME] - QUÊTE BONUS</div>
+  <div class="mx" id="bonusTxt"></div>
+  <button class="btn ok" id="bAcc">ACCEPTER</button>
+  <button class="btn no" id="bRef">REFUSER</button>
+</div></div>
 
-    <script>
-        document.addEventListener("DOMContentLoaded", () => {
-            const validateBtn = document.getElementById("validate-all-btn");
-            const modal = document.getElementById("penalty-modal");
-            const btnAccept = document.getElementById("btn-accept-bonus");
-            const btnRefuse = document.getElementById("btn-refuse-bonus");
+<script type="module">
+import {PoseLandmarker,FilesetResolver,DrawingUtils} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const $=id=>document.getElementById(id);
+const video=$("video"),canvas=$("canvas"),ctx=canvas.getContext("2d");
+const mainBtn=$("mainBtn"),validateBtn=$("validateBtn");
 
-            // Gestion du mois et de la difficulté incrémentielle mensuelle
-            let data = JSON.parse(localStorage.getItem('player_data')) || {
-                name: "Sano", level: 1, xp: 0, max_xp: 100, gold: 150, str: 10, endurance: 10, agility: 10, creationDate: new Date().toISOString()
-            };
+let steps=[],cur=0,active=false,landmarker=null,running=false,lastT=-1,lastNow=0,lastMsg="";
+let count=0,phase="up",reached=false,formOk=true,badMsg="",bonusMode=false,bonusExo="";
 
-            let start = new Date(data.creationDate || Date.now());
-            let now = new Date();
-            let monthsPassed = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
-            let currentMonth = Math.max(1, monthsPassed + 1);
+const say=(m,t="")=>{if(m===lastMsg)return;lastMsg=m;$("log").textContent=m;$("log").className="log "+t};
+const pt=l=>({x:l.x*video.videoWidth,y:l.y*video.videoHeight});
+const angle=(a,b,c)=>{const x=a.x-b.x,y=a.y-b.y,u=c.x-b.x,v=c.y-b.y,m=Math.hypot(x,y)*Math.hypot(u,v);return m?Math.acos(Math.max(-1,Math.min(1,(x*u+y*v)/m)))*180/Math.PI:180};
+const mk=()=>{const h=[];return v=>{h.push(v);if(h.length>4)h.shift();return h.reduce((a,b)=>a+b,0)/h.length}};
+const smA=mk(),smB=mk();
+const SIDES=[[11,13,15,23,25,27],[12,14,16,24,26,28]];
+const pick=lm=>{const f=ids=>ids.reduce((s,i)=>s+(lm[i].visibility||0),0);return f(SIDES[0])>=f(SIDES[1])?SIDES[0]:SIDES[1]};
+const resetRep=()=>{phase="up";reached=false;formOk=true;badMsg=""};
 
-            let difficultyMultiplier = 1 + (currentMonth - 1) * 0.2;
-            let dayOfWeek = now.getDay();
+// ---------- Construction des séries (difficulté mensuelle) ----------
+function build(p){
+  const now=new Date(),start=new Date(p.created_at.replace(" ","T"));
+  const month=Math.max(1,(now.getFullYear()-start.getFullYear())*12+now.getMonth()-start.getMonth()+1);
+  const mult=1+(month-1)*.2,d=now.getDay();
+  if(d===0){$("title").textContent="[JOUR DE REPOS DU SYSTÈME]";$("main").innerHTML='<p style="color:#34d399;font-weight:bold;margin:20px 0">💤 DIMANCHE : REPOS TOTAL 💤</p>';return false}
+  let bp=25,bs=20,n1="Pompes";
+  if(d===1){bp=30;bs=25}else if(d===2){n1="Pompes Larges";bp=20}else if(d===3){bp=35;bs=30}
+  else if(d===4){n1="Pompes Diamant"}else if(d===5){n1="Pompes Explosives";bp=40}else if(d===6){n1="Pompes Lentes";bp=30;bs=35}
+  bonusExo=n1;
+  const rp=Math.round(bp*mult),rs=Math.round(bs*mult),plankSec=(3+month-1)*60;
+  for(let i=1;i<=4;i++)steps.push({type:"pompes",target:rp,label:`${n1} - Série ${i}/4 : ${rp} reps`});
+  for(let i=1;i<=3;i++)steps.push({type:"plank",target:plankSec,t:0,label:`Gainage - Série ${i}/3 : ${plankSec/60} min`});
+  for(let i=1;i<=3;i++)steps.push({type:"squats",target:rs,label:`Squats sautés - Série ${i}/3 : ${rs} reps`});
+  return true;
+}
 
-            if (dayOfWeek === 0) {
-                document.getElementById("system-day-title").textContent = "[JOUR DE REPOS DU SYSTÈME]";
-                document.getElementById("page-title").textContent = "Sanctuaire de Récupération";
-                document.getElementById("quest-container").innerHTML = `
-                    <p style="color: #34d399; text-align: center; font-weight: bold; font-size: 1rem; line-height: 1.8;">
-                        💤 DIMANCHE : REPOS TOTAL 💤<br><br>
-                        Le Système verrouille les quêtes d'entraînement aujourd'hui pour permettre la régénération des fibres musculaires du Monarque. Aucune dérogation permise jusqu'au lendemain.
-                    </p>
-                `;
-                validateBtn.style.display = "none";
-                return;
-            }
+function render(){
+  $("steps").innerHTML=steps.map((s,i)=>{
+    const c=s.done?"done":i===cur?"cur":"lock";
+    return `<div class="st ${c}">${s.done?"✔":i===cur?"▶":"🔒"} ${s.label}</div>`}).join("");
+  const s=steps[cur];
+  $("prog").textContent=!s||s.done?"-":s.type==="plank"?`${Math.floor(s.t)} / ${s.target} s`:`${count} / ${s.target}`;
+}
 
-            let basePompes = 25, baseGainage = 3, baseSquats = 20;
-            let nomExo1 = "Pompes", nomExo2 = "Gainage", nomExo3 = "Squats sautés";
+// ---------- Machine à états d'une répétition ----------
+function handleRep(v,down,up,ok,bad,shallow,s){
+  if(phase==="up"&&v<up-15){phase="down";reached=false;formOk=true;badMsg=""}
+  if(phase==="down"){
+    if(v<down)reached=true;
+    if(!ok){formOk=false;badMsg=bad}
+    if(v>up){
+      phase="up";
+      if(reached&&formOk){count++;say(`✔ Répétition validée (${count})`,"good");if(count>=s.target)finish()}
+      else say("✘ Refusée : "+(!reached?shallow:badMsg),"bad");
+    }
+  }
+}
 
-            if (dayOfWeek === 1) { basePompes = 30; baseSquats = 25; }
-            else if (dayOfWeek === 2) { nomExo1 = "Tractions / Dips"; basePompes = 20; }
-            else if (dayOfWeek === 3) { basePompes = 35; baseSquats = 30; }
-            else if (dayOfWeek === 4) { nomExo1 = "Pompes Diamant"; basePompes = 25; }
-            else if (dayOfWeek === 5) { nomExo1 = "Pompes Explosives"; basePompes = 40; }
-            else if (dayOfWeek === 6) { nomExo1 = "Burpees & Résistance"; basePompes = 30; baseSquats = 35; }
+function analyse(lm,dt){
+  const s=steps[cur];if(!active||!s||s.done)return;
+  const ids=pick(lm);
+  if(Math.min(...ids.map(i=>lm[i].visibility||0))<.5){say("Place-toi de profil, corps entier visible.");return}
+  const [sh,e,w,h,k,a]=ids.map(i=>pt(lm[i]));
+  if(s.type==="squats"){
+    const knee=smA(angle(h,k,a)),lean=smB(Math.abs(Math.atan2(sh.x-h.x,h.y-sh.y)*180/Math.PI));
+    if(lean>80){resetRep();say("Tiens-toi debout, de profil.");return}
+    handleRep(knee,100,160,lean<=60,"buste trop penché, garde le dos droit.","descends plus bas (cuisses parallèles au sol).",s);
+  }else{
+    const body=smB(angle(sh,h,a)),tilt=Math.abs(Math.atan2(h.y-sh.y,h.x-sh.x)*180/Math.PI),horiz=Math.min(tilt,180-tilt);
+    if(horiz>35){resetRep();say("Mets-toi en position (corps à l'horizontale).");return}
+    if(s.type==="plank"){
+      if(body>=160){s.t+=dt;say("Bien gainé, continue !","good");if(s.t>=s.target)finish()}
+      else say("Bassin mal aligné : le chrono est en pause.","bad");
+    }else handleRep(smA(angle(sh,e,w)),90,155,body>=160,"corps mal gainé, aligne épaules-hanches-chevilles.","descends plus bas (coudes sous 90°).",s);
+  }
+  render();
+}
 
-            let repPompes = Math.round(basePompes * difficultyMultiplier);
-            let repSquats = Math.round(baseSquats * difficultyMultiplier);
-            let repGainage = Math.round((baseGainage + (currentMonth - 1)) * 10) / 10;
+function finish(){
+  steps[cur].done=true;active=false;count=0;resetRep();
+  const last=cur>=steps.length-1;
+  if(!last)cur++;
+  render();
+  if(last){
+    say(bonusMode?"🏆 Série bonus terminée !":"🏆 Toutes les séries sont validées !","good");
+    validateBtn.disabled=false;mainBtn.disabled=true;
+    if(bonusMode)validateBtn.textContent="Valider la Quête Bonus";
+  }else{
+    say("✔ Série validée ! Repose-toi puis lance la suivante.","good");
+    mainBtn.disabled=false;mainBtn.textContent="Commencer : "+steps[cur].label;
+  }
+}
 
-            document.getElementById("q1").textContent = `4 Séries de ${repPompes} Répétitions (${nomExo1}) [Mois ${currentMonth}]`;
-            document.getElementById("q2").textContent = `3 Séries de ${repGainage} Minutes (Gainage / Cardio)`;
-            document.getElementById("q3").textContent = `3 Séries de ${repSquats} Répétitions (${nomExo3})`;
-            document.getElementById("reward-text").innerHTML = `<span>Récompense :</span> +90 XP | +2 STR, +2 END, +2 AGI`;
+function loop(){
+  if(!running)return;
+  if(video.currentTime!==lastT){
+    lastT=video.currentTime;
+    const now=performance.now(),dt=Math.min(.2,(now-lastNow)/1000);lastNow=now;
+    const r=landmarker.detectForVideo(video,now);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    if(r.landmarks.length){
+      const lm=r.landmarks[0],du=new DrawingUtils(ctx);
+      du.drawConnectors(lm,PoseLandmarker.POSE_CONNECTIONS,{color:"#60a5fa",lineWidth:3});
+      du.drawLandmarks(lm,{color:"#facc15",radius:3});
+      analyse(lm,dt);
+    }else say("Aucune personne détectée.");
+  }
+  requestAnimationFrame(loop);
+}
 
-            validateBtn.addEventListener("click", () => {
-                let declencherBonus = Math.random() < 0.40;
-                if (declencherBonus) {
-                    modal.style.display = "flex";
-                } else {
-                    validerQuotidienne(false);
-                }
-            });
+mainBtn.onclick=async()=>{
+  if(!running){
+    mainBtn.disabled=true;say("Chargement du modèle d'analyse...");
+    try{
+      const fs=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+      landmarker=await PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",delegate:"GPU"},runningMode:"VIDEO",numPoses:1});
+      video.srcObject=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480}});
+      await video.play();canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+      running=true;loop();
+    }catch(err){say("Erreur : "+err.message,"bad");mainBtn.disabled=false;return}
+  }
+  mainBtn.disabled=true;
+  let n=3;const t=setInterval(()=>{
+    if(n>0){say(`Prépare-toi... ${n}`);n--;}
+    else{clearInterval(t);count=0;resetRep();active=true;lastNow=performance.now();say("GO ! "+steps[cur].label);mainBtn.textContent="Série en cours...";}
+  },1000);
+};
 
-            btnAccept.addEventListener("click", () => {
-                modal.style.display = "none";
-                validerQuotidienne(true);
-            });
+// ---------- Serveur (MySQL) ----------
+const send=mode=>fetch("api_Quetes.php",{method:"POST",body:new URLSearchParams({mode})})
+  .then(r=>{if(r.status===401){location.href="index.php";throw 0}return r.json()});
+const done=res=>{
+  if(res.error){alert("[SYSTÈME] "+res.error);return}
+  alert(`Quête validée ! +${res.xp} XP, +${res.gold} Or, +${res.stat} STR/END/AGI.`+(res.levelUps?`\n👑 LEVEL UP ! +${res.levelUps} niveau(x)`:""));
+  location.href="stats.html";
+};
 
-            btnRefuse.addEventListener("click", () => {
-                modal.style.display = "none";
-                data.str = Math.max(5, data.str - 2);
-                data.endurance = Math.max(5, data.endurance - 2);
-                localStorage.setItem('player_data', JSON.stringify(data));
+// Bouton final : débloqué seulement quand TOUTES les séries sont validées
+validateBtn.onclick=()=>{
+  if(bonusMode)return send("bonus").then(done);
+  if(Math.random()<.40){
+    $("bonusTxt").textContent=`"Une surcharge inattendue est détectée. Accepte une série bonus de ${steps[0].target*2} ${bonusExo} (intensité doublée) pour des récompenses doublées."`;
+    $("modal").style.display="flex";
+  }else send("normal").then(done);
+};
+$("bAcc").onclick=()=>{
+  $("modal").style.display="none";bonusMode=true;
+  const t=steps[0].target*2;
+  steps.push({type:"pompes",target:t,label:`BONUS - ${bonusExo} : ${t} reps`});
+  cur=steps.length-1;validateBtn.disabled=true;validateBtn.textContent="Quête Bonus en cours...";
+  mainBtn.disabled=false;mainBtn.textContent="Commencer : "+steps[cur].label;render();
+};
+// Refus : pénalité, mais la quête quotidienne déjà accomplie est comptée
+$("bRef").onclick=()=>{
+  $("modal").style.display="none";
+  send("refuse").then(()=>{alert("❌ [PÉNALITÉ] Refus de la quête bonus. -2 STR et -2 END !");return send("normal")}).then(done);
+};
 
-                alert("❌ [PÉNALITÉ] Refus de la quête bonus. Perte de -2 STR et -2 END !");
-                window.location.href = 'evolution.html';
-            });
-
-            function validerQuotidienne(isBonus) {
-                let xpGain = isBonus ? 180 : 90;
-                let statGain = isBonus ? 4 : 2;
-                let goldGain = isBonus ? 50 : 20;
-
-                data.xp += xpGain;
-                data.gold += goldGain;
-                data.str += statGain;
-                data.endurance += statGain;
-                data.agility += statGain;
-
-                let levelUps = 0;
-                let maxXP = data.max_xp || 100;
-
-                // Boucle pour gérer si le gain fait sauter plusieurs niveaux d'un coup
-                while (data.xp >= maxXP) {
-                    data.xp -= maxXP;
-                    data.level += 1;
-                    levelUps += 1;
-                    maxXP += 50; // Augmente le palier requis pour le niveau suivant
-                }
-                fetch('api_quest.php', { method:'POST', body:new URLSearchParams({ mode: isBonus ? 'bonus' : 'normal' }) })
-                .then(r => r.json()).then(res => { alert(res.error || 'Quête validée !'); location.href='evolution.html'; });
-                    
-
-                let levelUpMsg = levelUps > 0 
-                    ? `\n\n👑 LEVEL UP ! Le Monarque a gagné ${levelUps} niveau(x) ! Niveau actuel : ${data.level} !` 
-                    : "";
-
-                alert(`Quête validée avec succès ! +${xpGain} XP, +${goldGain} Or, +${statGain} STR, +${statGain} END, +${statGain} AGI.` + levelUpMsg);
-                window.location.href = 'evolution.html';
-            }
-        });
-    </script>
+// ---------- Démarrage ----------
+fetch("api_Joueur.php").then(r=>{if(r.status===401){location.href="index.php";return}return r.json()})
+  .then(p=>{if(p&&build(p))render()});
+</script>
 </body>
 </html>
