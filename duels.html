@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Duel</title>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<div class="box">
+  <p class="alert" id="titre">[DUEL]</p>
+  <h1>Course contre la montre</h1>
+  <div class="vid"><video id="video" playsinline muted></video><canvas id="canvas"></canvas></div>
+  <div class="big"><span id="count">0</span> / <span id="obj">?</span> | <span id="temps">0,0</span> s</div>
+  <div class="log" id="log">Place-toi de profil, corps entier visible. Une fois lancé, le chrono ne s'arrête plus.</div>
+  <button class="btn wide" id="go">Activer la caméra et commencer</button>
+  <button class="btn no wide" id="abandon" style="display:none">Abandonner</button>
+  <button class="btn back wide" onclick="location.href='defis.html'"><- Retour aux Défis</button>
+</div>
+
+<script type="module">
+import {PoseLandmarker,FilesetResolver,DrawingUtils} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search), id = q.get('id'), exo = q.get('exo');
+if (!id || !['pompes', 'squats'].includes(exo)) location.href = 'defis.html';
+$('titre').textContent = `[DUEL : ${String(exo).toUpperCase()}]`;
+
+const video = $('video'), canvas = $('canvas'), ctx = canvas.getContext('2d');
+let landmarker = null, running = false, active = false, termine = false, lastT = -1, lastMsg = '';
+let target = 0, t0 = 0, chrono = null;
+let count = 0, phase = 'up', reached = false, formOk = true, badMsg = '';
+
+const say = (m, t = '') => { if (m === lastMsg) return; lastMsg = m; $('log').textContent = m; $('log').className = 'log ' + t; };
+const post = body => fetch('api_Defis.php', { method: 'POST', body: new URLSearchParams(body) })
+  .then(r => { if (r.status === 401) { location.href = 'index.php'; throw 0; } return r.json(); });
+const pt = l => ({ x: l.x * video.videoWidth, y: l.y * video.videoHeight });
+const angle = (a, b, c) => { const x = a.x-b.x, y = a.y-b.y, u = c.x-b.x, v = c.y-b.y, m = Math.hypot(x,y)*Math.hypot(u,v); return m ? Math.acos(Math.max(-1, Math.min(1, (x*u+y*v)/m)))*180/Math.PI : 180; };
+const mk = () => { const h = []; return v => { h.push(v); if (h.length > 4) h.shift(); return h.reduce((a, b) => a + b, 0) / h.length; }; };
+const smA = mk(), smB = mk();
+const SIDES = [[11,13,15,23,25,27],[12,14,16,24,26,28]];
+const pick = lm => { const f = ids => ids.reduce((s, i) => s + (lm[i].visibility || 0), 0); return f(SIDES[0]) >= f(SIDES[1]) ? SIDES[0] : SIDES[1]; };
+const resetRep = () => { phase = 'up'; reached = false; formOk = true; badMsg = ''; };
+
+function handleRep(v, down, up, ok, bad, shallow) {
+  if (phase === 'up' && v < up - 15) { phase = 'down'; reached = false; formOk = true; badMsg = ''; }
+  if (phase === 'down') {
+    if (v < down) reached = true;
+    if (!ok) { formOk = false; badMsg = bad; }
+    if (v > up) {
+      phase = 'up';
+      if (reached && formOk) {
+        count++; $('count').textContent = count; say('✔ Répétition validée (' + count + ')', 'good');
+        if (count >= target) envoyerResultat();
+      } else say('✘ Refusée : ' + (!reached ? shallow : badMsg), 'bad');
+    }
+  }
+}
+
+function analyse(lm) {
+  if (!active) return;
+  const ids = pick(lm);
+  if (Math.min(...ids.map(i => lm[i].visibility || 0)) < .5) { say('Place-toi de profil, corps entier visible.'); return; }
+  const [sh, e, w, h, k, a] = ids.map(i => pt(lm[i]));
+  if (exo === 'squats') {
+    const knee = smA(angle(h, k, a)), lean = smB(Math.abs(Math.atan2(sh.x-h.x, h.y-sh.y)*180/Math.PI));
+    if (lean > 80) { resetRep(); say('Tiens-toi debout, de profil.'); return; }
+    handleRep(knee, 100, 160, lean <= 60, 'buste trop penché.', 'descends plus bas.');
+  } else {
+    const body = smB(angle(sh, h, a)), tilt = Math.abs(Math.atan2(h.y-sh.y, h.x-sh.x)*180/Math.PI), horiz = Math.min(tilt, 180-tilt);
+    if (horiz > 35) { resetRep(); say('Mets-toi en position de pompe.'); return; }
+    handleRep(smA(angle(sh, e, w)), 90, 155, body >= 160, 'corps mal gainé.', 'descends plus bas (coudes sous 90°).');
+  }
+}
+
+function loop() {
+  if (!running) return;
+  if (video.currentTime !== lastT) {
+    lastT = video.currentTime;
+    const r = landmarker.detectForVideo(video, performance.now());
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (r.landmarks.length) {
+      const lm = r.landmarks[0], du = new DrawingUtils(ctx);
+      du.drawConnectors(lm, PoseLandmarker.POSE_CONNECTIONS, { color: '#60a5fa', lineWidth: 3 });
+      du.drawLandmarks(lm, { color: '#facc15', radius: 3 });
+      analyse(lm);
+    } else say('Aucune personne détectée.');
+  }
+  requestAnimationFrame(loop);
+}
+
+function envoyerResultat() {
+  if (termine) return;
+  termine = true; active = false; clearInterval(chrono);
+  say('Envoi du résultat...');
+  post({ action: 'finish', id, reps: count }).then(r => { alert(r.msg); location.href = 'defis.html'; });
+}
+
+$('abandon').onclick = envoyerResultat;
+
+$('go').onclick = async () => {
+  $('go').disabled = true;
+  try {
+    if (!running) {
+      say("Chargement du modèle d'analyse...");
+      const fs = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+      landmarker = await PoseLandmarker.createFromOptions(fs, {
+        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
+        runningMode: 'VIDEO', numPoses: 1 });
+      video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+      await video.play();
+      canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+      running = true; loop();
+    }
+  } catch (err) { say('Erreur : ' + err.message, 'bad'); $('go').disabled = false; return; }
+
+  let n = 3;
+  const cd = setInterval(async () => {
+    if (n > 0) { say('Prépare-toi... ' + n); n--; return; }
+    clearInterval(cd);
+    const r = await post({ action: 'start', id });          // le serveur démarre SON chrono
+    if (!r.ok) { alert(r.msg); location.href = 'defis.html'; return; }
+    target = r.target; $('obj').textContent = target;
+    count = 0; resetRep(); active = true; t0 = performance.now();
+    $('abandon').style.display = 'block';
+    say('GO ! ' + target + ' ' + exo + ' le plus vite possible.');
+    chrono = setInterval(() => { $('temps').textContent = ((performance.now() - t0) / 1000).toFixed(1).replace('.', ','); }, 100);
+  }, 1000);
+};
+</script>
+</body>
+</html>
