@@ -1,0 +1,8 @@
+<?php
+const POINTS = ['quete' => 100, 'quete_bonus' => 200, 'duel_gagne' => 60, 'duel_perdu' => 20, 'duel_nul' => 40];
+
+function ajouterEvenement(PDO $pdo, int $playerId, string $type): void {
+    if (!isset(POINTS[$type])) return;
+    $pdo->prepare("INSERT INTO events(player_id, type, points) VALUES(?,?,?)")
+        ->execute([$playerId, $type, POINTS[$type]]);
+}
