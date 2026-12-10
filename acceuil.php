@@ -45,6 +45,7 @@ if (!$joueur) { session_destroy(); header('Location: index.php'); exit; }
         <div class="button-group">
             <button class="sys-btn" onclick="window.location.href='menu.html'">[ INITIALISER LA CONNEXION (MENU) ]</button>
             <button class="sys-btn motivation-btn" onclick="window.location.href='motivation.php'">[ ORDRES DU MONARQUE (MOTIVATION) ]</button>
+            <button class="sys-btn" onclick="lierTelegram()">[ LIER MON TELEGRAM ]</button>
         </div>
     </div>
 
