@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Défis</title>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<div class="box">
+  <p class="alert">[DUELS AU CHRONO]</p>
+  <h1>Défis</h1>
+
+  <input id="adv" placeholder="Nom du Chasseur à défier">
+  <select id="exo" onchange="majObjectifs()"><option value="pompes">Pompes</option><option value="squats">Squats</option></select>
+  <select id="obj"></select>
+  <button class="btn wide" onclick="envoyer()">⚔️ Envoyer le défi</button>
+  <p id="info" style="margin:10px 0;color:#93c5fd"></p>
+
+  <div id="liste">Chargement...</div>
+  <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const OBJ = { pompes: [10, 15, 20, 30, 40, 50], squats: [15, 20, 30, 40, 50, 60] };
+const fmt = ms => ms < 0 ? 'échec' : (ms / 1000).toFixed(1).replace('.', ',') + ' s';
+const post = body => fetch('api_Defis.php', { method: 'POST', body: new URLSearchParams(body) })
+  .then(r => { if (r.status === 401) { location.href = 'index.php'; throw 0; } return r.json(); });
+
+function majObjectifs() {
+  $('obj').innerHTML = OBJ[$('exo').value].map(n => `<option value="${n}">${n} répétitions</option>`).join('');
+}
+majObjectifs();
+$('adv').value = new URLSearchParams(location.search).get('adversaire') || '';
+
+function envoyer() {
+  post({ action: 'send', opponent: $('adv').value, exercise: $('exo').value, target: $('obj').value })
+    .then(r => { $('info').textContent = r.msg; charger(); });
+}
+function repondre(id, accept) {
+  post({ action: 'respond', id, accept }).then(r => { $('info').textContent = r.msg; charger(); });
+}
+
+function ligne(d, me) {
+  const moi = d.challenger_id == me ? 'challenger' : 'opponent';
+  const adv = moi === 'challenger' ? d.opponent : d.challenger;
+  let etat = '', actions = '';
+
+  if (d.status === 'pending') {
+    if (moi === 'opponent') actions = `<button class="btn ok" onclick="repondre(${d.id},1)">Accepter</button> <button class="btn no" onclick="repondre(${d.id},0)">Refuser</button>`;
+    else etat = '⏳ En attente de réponse';
+  } else if (d.status === 'accepted') {
+    if (d['joue_' + moi]) etat = '✔ Tu as joué, en attente de ' + esc(adv);
+    else if (d['lance_' + moi] == 1) etat = '⏱ Duel lancé (pas de seconde chance)';
+    else { etat = '⚔️ À toi de jouer'; actions = `<a class="btn" href="duel.html?id=${d.id}&exo=${d.exercise}">Jouer</a>`; }
+  } else if (d.status === 'finished') {
+    const mien = moi === 'challenger' ? d.time_challenger : d.time_opponent;
+    const sien = moi === 'challenger' ? d.time_opponent : d.time_challenger;
+    etat = (d.winner_id == null ? '🤝 Égalité' : d.winner_id == me ? '🏆 Victoire' : '💀 Défaite') + ` (${fmt(mien)} - ${fmt(sien)})`;
+  } else etat = d.status === 'declined' ? '❌ Refusé' : '⌛ Expiré';
+
+  return `<div class="row"><span>vs <b>${esc(adv)}</b> : ${d.target} ${d.exercise}<br>${etat}</span><span>${actions}</span></div>`;
+}
+
+function charger() {
+  fetch('api_Defis.php')
+    .then(r => { if (r.status === 401) { location.href = 'index.php'; return; } return r.json(); })
+    .then(d => { if (d) $('liste').innerHTML = d.defis.length ? d.defis.map(x => ligne(x, d.me)).join('') : 'Aucun défi pour le moment.'; });
+}
+charger();
+</script>
+</body>
+</html>
