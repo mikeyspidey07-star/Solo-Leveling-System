@@ -53,6 +53,11 @@ if (!$joueur) { session_destroy(); header('Location: index.php'); exit; }
         const options = { weekday: 'long', day: 'numeric', month: 'long' };
         const aujourdHui = new Date().toLocaleDateString('fr-FR', options).toUpperCase();
         document.getElementById("current-date-display").textContent = `[ DATE : ${aujourdHui} ]`;
+        function lierTelegram() {
+        fetch('api_TelegramLink.php')
+        .then(r => r.json())
+        .then(d => window.open(d.link, '_blank'));
+}
     </script>
 </body>
 </html>
