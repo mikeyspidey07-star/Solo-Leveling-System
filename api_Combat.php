@@ -47,7 +47,6 @@ switch ($_POST['action'] ?? '') {
     case 'enter':
         $i = (int)($_POST['idx'] ?? -1);
         if (!in_array($i, $_SESSION['portes'] ?? [], true)) rep(['error' => 'Porte invalide.'], 400);
-        if ($p['level'] < BOSSES[$i]['niveauRequis']) rep(['error' => 'Niveau insuffisant.'], 403);
         $u = $pdo->prepare("UPDATE players SET dungeon_keys=dungeon_keys-1 WHERE id=? AND dungeon_keys>0");
         $u->execute([$id]);
         if (!$u->rowCount()) rep(['error' => 'Plus de clés : va à la boutique.'], 403);

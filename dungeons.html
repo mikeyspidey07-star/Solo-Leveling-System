@@ -12,20 +12,28 @@
 <script>
 const $ = id => document.getElementById(id);
 const api = b => fetch('api_Combat.php', b ? { method: 'POST', body: new URLSearchParams(b) } : {})
-  .then(r => { if (r.status === 401) { location.href = 'index.php'; throw 0; } return r.json(); });
+  .then(async r => {
+    if (r.status === 401) { location.href = 'index.php'; throw 0; }
+    const t = await r.text();
+    try { return JSON.parse(t); } catch (e) { throw new Error('Réponse non JSON (' + r.status + ') : ' + (t.slice(0, 600) || '[vide]')); }
+  });
 
 function charger() {
   api().then(d => {
+    if (!d.portes) { $('portes').textContent = 'Erreur : ' + JSON.stringify(d); return; }
     $('keys').textContent = d.cles; $('lvl').textContent = d.niveau;
     $('portes').innerHTML = d.portes.map(p => {
-      const ok = d.niveau >= p.niveauRequis && d.cles > 0;
-      return `<div class="row"><span><b>[Porte Rang ${p.rang}]</b> ${p.nom}<br>Niveau requis : ${p.niveauRequis} | ${p.diff}</span>
-              <button class="btn" ${ok ? '' : 'disabled'} onclick="entrer(${p.idx})">Franchir</button></div>`;
+      const risque = d.niveau < p.niveauRequis;
+      return `<div class="row"><span><b>[Porte Rang ${p.rang}]</b> ${p.nom}<br>Niveau conseillé : ${p.niveauRequis} | ${p.diff}
+              ${risque ? '<br><span style="color:#f87171">⚠️ Trop fort pour toi : risque de défaite</span>' : ''}</span>
+              <button class="btn ${risque ? 'no' : ''}" ${d.cles > 0 ? '' : 'disabled'} onclick="entrer(${p.idx})">Franchir</button></div>`;
     }).join('');
-  });
+  }).catch(e => { if (e !== 0) $('portes').textContent = e.message; });
 }
 function entrer(idx) {
-  api({ action: 'enter', idx }).then(r => r.ok ? location.href = 'combat.html' : (alert('[SYSTÈME] ' + r.error), charger()));
+  api({ action: 'enter', idx })
+    .then(r => r.ok ? location.href = 'combat.html' : (alert('[SYSTÈME] ' + r.error), charger()))
+    .catch(e => { if (e !== 0) alert(e.message); });
 }
 charger();
 </script></body></html>
