@@ -1,9 +1,63 @@
 <?php
-require 'config.php'; header('Content-Type: application/json'); needLogin();
-$id = $_SESSION['pid'];
-if ($_POST['win'] === '1') {
-  $pdo->prepare("UPDATE players SET level=level+1, str=str+5, endurance=endurance+4, agility=agility+3, xp=xp+50 WHERE id=?")->execute([$id]);
-} else {
-  $pdo->prepare("UPDATE players SET level=GREATEST(1,level-1), str=GREATEST(5,str-4), endurance=GREATEST(5,endurance-3), agility=GREATEST(3,agility-2) WHERE id=?")->execute([$id]);
+require 'config.php';
+require 'bosses.php';
+header('Content-Type: application/json');
+needLogin();
+
+function rep(array $a, int $c = 200) { http_response_code($c); echo json_encode($a); exit; }
+function pv(array $p): int { return $p['endurance'] * 5 + $p['level'] * 10; }
+
+$id = (int)$_SESSION['pid'];
+$s = $pdo->prepare("SELECT name, level, str, endurance, agility, dungeon_keys FROM players WHERE id=?");
+$s->execute([$id]);
+$p = $s->fetch();
+
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    if (($_GET['v'] ?? '') === 'combat') {
+        $i = $_SESSION['boss'] ?? null;
+        if ($i === null) rep(['error' => 'Aucun boss actif.'], 404);
+        rep(['joueur' => $p + ['pv' => pv($p)], 'boss' => BOSSES[$i]]);
+    }
+    if (empty($_SESSION['portes'])) {
+        $k = array_rand(BOSSES, 3); shuffle($k); $_SESSION['portes'] = $k;
+    }
+    rep(['cles' => (int)$p['dungeon_keys'], 'niveau' => (int)$p['level'],
+         'portes' => array_map(fn($i) => ['idx' => $i, 'rang' => BOSSES[$i]['rang'], 'nom' => BOSSES[$i]['nom'],
+                                          'niveauRequis' => BOSSES[$i]['niveauRequis'], 'diff' => BOSSES[$i]['diff']],
+                               $_SESSION['portes'])]);
 }
-echo json_encode(['ok'=>true]);
+
+switch ($_POST['action'] ?? '') {
+    case 'reroll':
+        unset($_SESSION['portes']);
+        rep(['ok' => true]);
+
+    case 'enter':
+        $i = (int)($_POST['idx'] ?? -1);
+        if (!in_array($i, $_SESSION['portes'] ?? [], true)) rep(['error' => 'Porte invalide.'], 400);
+        if ($p['level'] < BOSSES[$i]['niveauRequis']) rep(['error' => 'Niveau insuffisant.'], 403);
+        $u = $pdo->prepare("UPDATE players SET dungeon_keys=dungeon_keys-1 WHERE id=? AND dungeon_keys>0");
+        $u->execute([$id]);
+        if (!$u->rowCount()) rep(['error' => 'Plus de clés : va à la boutique.'], 403);
+        $_SESSION['boss'] = $i;
+        unset($_SESSION['portes']);
+        rep(['ok' => true]);
+
+    case 'fight':
+        $i = $_SESSION['boss'] ?? null;
+        if ($i === null) rep(['error' => 'Aucun boss actif.'], 404);
+        unset($_SESSION['boss']);
+        $b = BOSSES[$i];
+        $win = $p['str'] + $p['endurance'] + $p['agility'] + pv($p) / 10 >= $b['force'] + $b['agilite'] + $b['pv'] / 10;
+        if ($win) {
+            $pdo->prepare("UPDATE players SET level=level+1, str=str+5, endurance=endurance+4, agility=agility+3, xp=xp+50 WHERE id=?")->execute([$id]);
+        } else {
+            $pdo->prepare("UPDATE players SET level=GREATEST(1,level-1), str=GREATEST(5,str-4), endurance=GREATEST(5,endurance-3), agility=GREATEST(3,agility-2) WHERE id=?")->execute([$id]);
+        }
+        $s->execute([$id]);
+        $p = $s->fetch();
+        rep(['win' => $win, 'boss' => $b['nom'], 'joueur' => $p + ['pv' => pv($p)]]);
+
+    default:
+        rep(['error' => 'Action inconnue.'], 400);
+}
