@@ -1,19 +1,71 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Boutique</title><link rel="stylesheet" href="theme.css"></head>
+<title>Boutique</title><link rel="stylesheet" href="theme.css">
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:12px}
+.it{border:2px solid var(--c);border-radius:8px;padding:10px;background:#0d1426;box-shadow:0 0 10px var(--c);font-size:.82rem;display:flex;flex-direction:column;gap:4px;text-align:left}
+.it.legend{animation:gl 1.6s infinite alternate}@keyframes gl{to{box-shadow:0 0 24px var(--c)}}
+.it b{color:var(--c)}.sm{color:#94a3b8;font-size:.75rem}
+.mer{background:#1a1030;border:1px solid #a855f7;border-radius:8px;padding:10px;margin-bottom:10px;font-size:.85rem}
+.fla{background:#3b0d0d;border:1px solid #ef4444;color:#fca5a5;border-radius:8px;padding:8px;margin-bottom:10px;font-size:.85rem}
+#chest{font-size:3rem;cursor:pointer;margin:6px 0}.shake{animation:sh .5s infinite}
+@keyframes sh{25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+.old{text-decoration:line-through;color:#94a3b8}
+</style></head>
 <body><div class="box">
   <p class="alert">[BOUTIQUE DU SYSTÈME]</p><h1>Boutique</h1>
   <div class="gold">🪙 <span id="gold">-</span> Or | 🔑 <span id="keys">-</span> clés</div>
-  <div class="row"><span><b>🔑 Clé de Donjon</b><br>Ouvre une porte instanciée.</span>
-    <button class="btn" onclick="acheter()">Acheter (50 Or)</button></div>
+  <div class="mer" id="mer"></div>
+  <div class="fla" id="fla"></div>
+  <div class="grid" id="items"></div>
+  <div class="mer" id="marItem" style="display:none"><b>🕯️ Marchand mystérieux</b><div class="grid" id="marGrid"></div></div>
+  <div id="chest" title="Ouvrir un coffre">🎁</div>
+  <button class="btn wide" id="cb" style="background:linear-gradient(135deg,#d97706,#f59e0b)">Ouvrir un coffre (80 Or)</button>
   <p id="info" style="margin:10px 0;color:#93c5fd"></p>
+  <div class="row" style="display:block"><b>🎒 Inventaire</b><br><span id="inv" class="sm"></span><br><span id="red" class="sm"></span></div>
   <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
 </div>
 <script>
 const $ = id => document.getElementById(id);
+const C = { common: '#94a3b8', rare: '#3b82f6', epic: '#a855f7', legend: '#fbbf24' };
+const R = { common: 'COMMUN', rare: 'RARE', epic: 'ÉPIQUE', legend: 'LÉGENDAIRE' };
+const fmt = s => { s = Math.max(0, Math.floor(s)); return [s / 3600 | 0, (s % 3600) / 60 | 0, s % 60].map(x => String(x).padStart(2, '0')).join(':'); };
+let S = null, off = 0;
 const api = b => fetch('api_Boutique.php', b ? { method: 'POST', body: new URLSearchParams(b) } : {})
   .then(r => { if (r.status === 401) { location.href = 'index.php'; throw 0; } return r.json(); });
-const maj = r => { $('gold').textContent = r.gold; $('keys').textContent = r.keys; };
-const acheter = () => api({ action: 'cle' }).then(r => { maj(r); $('info').textContent = r.ok ? 'Achat réussi 🔑' : 'Fonds insuffisants.'; });
+
+const card = i => `<div class="it ${i.r}" style="--c:${C[i.r]}"><div style="font-size:2rem">${i.ic}</div><b>${i.nom}</b>
+  <span class="sm">${R[i.r]} · ${i.desc}</span><span class="sm">${i.poss ? '✔ Possédé' : 'Stock : ' + i.reste}</span>
+  <button class="btn" data-b="${i.id}" ${i.poss || i.reste < 1 || S.gold < i.final ? 'disabled' : ''}>${i.flash ? '⚡ <span class="old">' + i.prix + '</span> ' : ''}${i.final} Or</button></div>`;
+
+function maj(r) {
+  S = r; off = r.now - Date.now() / 1000;
+  $('gold').textContent = r.gold; $('keys').textContent = r.keys;
+  $('items').innerHTML = r.items.map(card).join('');
+  $('marItem').style.display = r.marchand.actif ? 'block' : 'none';
+  $('marGrid').innerHTML = card(r.marchand.item);
+  document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => api({ action: 'acheter', id: b.dataset.b }).then(maj));
+  $('inv').textContent = r.possede.length ? r.possede.map(p => `${p.ic} ${p.nom}${p.qty > 1 ? ' ×' + p.qty : ''}`).join(' · ') : 'Vide';
+  $('red').textContent = `Réduction de reps : pompes −${Math.round(r.red.pompes * 100)} %, gainage −${Math.round(r.red.gainage * 100)} %, squats −${Math.round(r.red.squats * 100)} % (maximum 50 %)`;
+  if (r.msg) $('info').textContent = r.msg;
+  tick();
+}
+function tick() {
+  if (!S) return;
+  const n = Date.now() / 1000 + off, m = S.marchand, f = S.flash;
+  $('mer').innerHTML = '🕯️ <b>Marchand mystérieux</b> : ' + (m.actif ? `il est là ! Il repart dans <b>${fmt(m.fin - n)}</b>`
+    : n < m.debut ? `il arrive dans <b>${fmt(m.debut - n)}</b>` : 'reparti, il revient demain.');
+  $('fla').innerHTML = '⚡ <b>OFFRE ÉCLAIR −30 %</b> sur ' + f.nom + ' : ' + (f.actif ? `encore <b>${fmt(f.fin - n)}</b>`
+    : n < f.debut ? `dans <b>${fmt(f.debut - n)}</b>` : 'terminée pour aujourd’hui.');
+}
+setInterval(tick, 1000);
+
+$('cb').onclick = () => {
+  $('cb').disabled = true; $('chest').classList.add('shake');
+  setTimeout(() => api({ action: 'coffre' }).then(r => {
+    $('chest').classList.remove('shake'); $('cb').disabled = false; maj(r);
+    if (r.coffre) { $('chest').textContent = r.coffre.ic; setTimeout(() => $('chest').textContent = '🎁', 2000); }
+  }), 1200);
+};
 api().then(maj);
 </script></body></html>
