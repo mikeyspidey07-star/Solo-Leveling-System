@@ -5,7 +5,7 @@
   <p class="alert">[DÉTECTION DE PORTES]</p><h1>Portes Instanciées</h1>
   <div class="gold">🔑 Clés : <span id="keys">-</span> | Niveau : <span id="lvl">-</span></div>
   <div id="portes">Chargement...</div>
-  <button class="btn wide" onclick="api({action:'reroll'}).then(charger)">🔄 Nouvelles portes</button>
+  <button class="btn wide" id="rr" onclick="api({action:'reroll'}).then(charger)">🔄 Nouvelles portes</button>
   <button class="btn back wide" onclick="location.href='shop.html'">🛒 Boutique</button>
   <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
 </div>
@@ -20,12 +20,21 @@ const api = b => fetch('api_Combat.php', b ? { method: 'POST', body: new URLSear
 
 function charger() {
   api().then(d => {
+    if (d.ferme) {
+      $('keys').textContent = d.cles; $('lvl').textContent = d.niveau; $('rr').disabled = true;
+      $('portes').innerHTML = `<div class="row" style="display:block">🔒 <b>Portes fermées</b><br>
+        Elles s'ouvrent uniquement les jours de repos : <b>mardi, vendredi et dimanche</b>.<br>
+        Aujourd'hui, c'est jour d'entraînement : fais ta quête pour gagner des clés.
+        <br><a class="btn" href="quests.html">⚔️ Aller à la quête</a></div>`;
+      return;
+    }
     if (!d.portes) { $('portes').textContent = 'Erreur : ' + JSON.stringify(d); return; }
+    $('rr').disabled = false;
     $('keys').textContent = d.cles; $('lvl').textContent = d.niveau;
     $('portes').innerHTML = d.portes.map(p => {
       const risque = d.niveau < p.niveauRequis;
       return `<div class="row"><span><b>[Porte Rang ${p.rang}]</b> ${p.nom}<br>Niveau conseillé : ${p.niveauRequis} | ${p.diff}
-              ${risque ? '<br><span style="color:#f87171">⚠️ Trop fort pour toi : risque de défaite</span>' : ''}</span>
+              ${risque ? '<br><span style="color:#f87171">☠️ Très dangereux pour ton niveau</span>' : ''}</span>
               <button class="btn ${risque ? 'no' : ''}" ${d.cles > 0 ? '' : 'disabled'} onclick="entrer(${p.idx})">Franchir</button></div>`;
     }).join('');
   }).catch(e => { if (e !== 0) $('portes').textContent = e.message; });

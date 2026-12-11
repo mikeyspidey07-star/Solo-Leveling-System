@@ -20,12 +20,16 @@ $s = $pdo->prepare("SELECT name, level, str, endurance, agility, dungeon_keys FR
 $s->execute([$id]);
 $p = $s->fetch();
 
+$msgFerme = "Portes fermées : aujourd'hui est un jour d'entraînement. Elles s'ouvrent mardi, vendredi et dimanche.";
+
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if (($_GET['v'] ?? '') === 'combat') {
+        if (!estJourRepos()) rep(['error' => $msgFerme], 403);
         $i = $_SESSION['boss'] ?? null;
         if ($i === null) rep(['error' => 'Aucun boss actif.'], 404);
         rep(['joueur' => $p + ['pv' => pv($p)], 'boss' => BOSSES[$i]]);
     }
+    if (!estJourRepos()) rep(['ferme' => true, 'cles' => (int)$p['dungeon_keys'], 'niveau' => (int)$p['level']]);
     if (empty($_SESSION['portes'])) {
         $k = array_rand(BOSSES, 3);
         shuffle($k);
@@ -39,6 +43,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     rep(['cles' => (int)$p['dungeon_keys'], 'niveau' => (int)$p['level'], 'portes' => $portes]);
 }
 
+if (!estJourRepos()) rep(['error' => $msgFerme], 403);
+
 switch ($_POST['action'] ?? '') {
     case 'reroll':
         unset($_SESSION['portes']);
@@ -49,7 +55,7 @@ switch ($_POST['action'] ?? '') {
         if (!in_array($i, $_SESSION['portes'] ?? [], true)) rep(['error' => 'Porte invalide.'], 400);
         $u = $pdo->prepare("UPDATE players SET dungeon_keys=dungeon_keys-1 WHERE id=? AND dungeon_keys>0");
         $u->execute([$id]);
-        if (!$u->rowCount()) rep(['error' => 'Plus de clés : va à la boutique.'], 403);
+        if (!$u->rowCount()) rep(['error' => 'Plus de clés : fais ta quête ou va à la boutique.'], 403);
         $_SESSION['boss'] = $i;
         unset($_SESSION['portes']);
         rep(['ok' => true]);
