@@ -1,159 +1,31 @@
 <!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portes & Donjons - Système du Monarque</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { 
-            background-color: #050b14; 
-            color: #e2e8f0; 
-            font-family: 'Courier New', Courier, monospace; 
-            display: flex; 
-            justify-content: center; 
-            align-items: center; 
-            min-height: 100vh; 
-            padding: 20px;
-        }
-        .system-container { 
-            width: 100%; 
-            max-width: 850px; 
-            background: rgba(10, 15, 30, 0.95); 
-            border: 2px solid #10b981; 
-            box-shadow: 0 0 30px rgba(16, 185, 129, 0.5); 
-            border-radius: 12px; 
-            padding: 30px; 
-            text-align: left; 
-        }
-        .system-alert { color: #34d399; font-weight: bold; letter-spacing: 2px; font-size: 0.85rem; margin-bottom: 8px; text-align: center; }
-        .system-header h1 { font-size: 1.5rem; color: #ffffff; text-shadow: 0 0 10px #10b981; margin-bottom: 15px; text-align: center; }
-        
-        .keys-display {
-            background: rgba(16, 185, 129, 0.1);
-            border: 1px dashed #10b981;
-            padding: 12px;
-            border-radius: 6px;
-            margin-bottom: 20px;
-            color: #34d399;
-            font-weight: bold;
-            text-align: center;
-        }
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portes & Donjons</title><link rel="stylesheet" href="theme.css"></head>
+<body><div class="box">
+  <p class="alert">[DÉTECTION DE PORTES]</p><h1>Portes Instanciées</h1>
+  <div class="gold">🔑 Clés : <span id="keys">-</span> | Niveau : <span id="lvl">-</span></div>
+  <div id="portes">Chargement...</div>
+  <button class="btn wide" onclick="api({action:'reroll'}).then(charger)">🔄 Nouvelles portes</button>
+  <button class="btn back wide" onclick="location.href='shop.html'">🛒 Boutique</button>
+  <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const api = b => fetch('api_Combat.php', b ? { method: 'POST', body: new URLSearchParams(b) } : {})
+  .then(r => { if (r.status === 401) { location.href = 'index.php'; throw 0; } return r.json(); });
 
-        .portes-list { display: flex; flex-direction: column; gap: 15px; margin-bottom: 20px; }
-        
-        .dungeon-card { 
-            background: rgba(6, 78, 59, 0.2); 
-            border: 1px solid #065f46; 
-            padding: 15px; 
-            border-radius: 8px; 
-            font-size: 0.9rem; 
-            line-height: 1.6; 
-        }
-        .dungeon-card span { color: #34d399; font-weight: bold; font-size: 1rem; }
-        
-        .enter-btn { 
-            background: #059669; 
-            color: white; 
-            border: none; 
-            padding: 10px 12px; 
-            border-radius: 6px; 
-            cursor: pointer; 
-            font-family: inherit; 
-            font-weight: bold; 
-            margin-top: 10px; 
-            width: 100%; 
-            transition: 0.3s; 
-        }
-        .enter-btn:hover { background: #10b981; box-shadow: 0 0 15px rgba(52, 211, 153, 0.6); }
-        
-        .sys-btn { 
-            background: linear-gradient(135deg, #374151, #4b5563); 
-            color: white; 
-            border: none; 
-            padding: 12px; 
-            font-weight: bold; 
-            font-family: inherit; 
-            border-radius: 6px; 
-            cursor: pointer; 
-            width: 100%; 
-            transition: 0.3s; 
-            text-align: center; 
-        }
-        .sys-btn:hover { background: linear-gradient(135deg, #4b5563, #6b7280); }
-    </style>
-</head>
-<body>
-    <div class="system-container">
-        <p class="system-alert">[DÉTECTION DE PORTES]</p>
-        <h1>Portes Instanciées</h1>
-        
-        <div class="keys-display">
-            🔑 Clés de Donjon Disponibles : <span id="key-count"></span>
-        </div>
-
-        <div class="portes-list" id="portes-container"></div>
-
-        <button class="sys-btn" onclick="window.location.href='menu.html'"><- Retour au Menu</button>
-    </div>
-
-    <script>
-        // Initialisation des données de base si absentes
-        if (!localStorage.getItem("playerKeys")) {
-            localStorage.setItem("playerKeys", 3);
-            localStorage.setItem("playerLevel", 1);
-            localStorage.setItem("playerStats", JSON.stringify({ force: 15, agilite: 12, pv: 100 }));
-        }
-
-        document.getElementById("key-count").textContent = localStorage.getItem("playerKeys");
-
-        // Les 7 boss au total avec leurs images respectives (mets le nom exact de tes fichiers d'images)
-        const poolBosses = [
-            { rang: "D", nom: "L'Araignée des Cavernes", niveauRequis: 1, diff: "Facile", image: "araignee.jpg", bossStats: { force: 18, agilite: 40, pv: 100 } },
-            { rang: "C", nom: "Repaire des Gobelins", niveauRequis: 2, diff: "Penible", image: "gobelin.jpg", bossStats: { force: 14, agilite: 62, pv: 175 } },
-            { rang: "B", nom: "Temple de Cartenard", niveauRequis: 4, diff: "Moyenne", image: "cartenard.jpg", bossStats: { force: 22, agilite: 80, pv: 230 } },
-            { rang: "A", nom: "Le Cerbère des Profondeurs", niveauRequis: 6, diff: "Difficile", image: "cerbere.jpg", bossStats: { force: 35, agilite: 100, pv: 300 } },
-            { rang: "S", nom: "Tank Seigneur des Ours", niveauRequis: 8, diff: "Dangereuse", image: "ours.jpg", bossStats: { force: 50, agilite: 135, pv: 420 } },
-            { rang: "S+", nom: "Beru", niveauRequis: 10, diff: "Mortelle", image: "beru.jpg", bossStats: { force: 75, agilite: 170, pv: 500 } },
-            { rang: "S+", nom: "Igris", niveauRequis: 12, diff: "Cauchemar", image: "igris.jpg", bossStats: { force: 100, agilite: 200, pv: 800 } }
-        ];
-
-        function chargerPortes() {
-            const container = document.getElementById("portes-container");
-            container.innerHTML = "";
-
-            // Mélanger et afficher 3 portes aléatoires parmi les 7
-            let melange = [...poolBosses].sort(() => 0.5 - Math.random());
-            let portesActives = melange.slice(0, 3);
-
-            portesActives.forEach((porte) => {
-                let card = document.createElement("div");
-                card.className = "dungeon-card";
-                card.innerHTML = `
-                    <p><span>[Porte Rang ${porte.rang}]</span> - ${porte.nom}</p>
-                    <p>Niveau requis : ${porte.niveauRequis} | Difficulté : ${porte.diff}</p>
-                    <button class="sys-btn enter-btn" onclick='franchirPorte()'>Franchir la Porte</button>
-                `;
-                // Quand on clique, on enregistre toute la liste des boss restants pour faire la suite de combats successifs
-                card.querySelector("button").onclick = function() {
-                    let cles = parseInt(localStorage.getItem("playerKeys"));
-                    if (cles <= 0)
-                    { // Si le joueur n'a plus de clés, on l'alerte et on ajoute 3 clés pour qu'il puisse continuer à jouer
-                    
-                        alert("[SYSTÈME] Vous n'avez plus de clés de donjon disponibles, Monarque !");
-                        localStorage.setItem("playerKeys", 3);
-                        return;
-                    }
-                    localStorage.setItem("playerKeys", cles - 1);
-                    // On envoie la liste des boss dans la file d'attente
-                    localStorage.setItem("activeBossQueue", JSON.stringify(melange));
-                    window.location.href = "combat.html";
-                };
-                container.appendChild(card);
-            });
-        }
-
-        chargerPortes();
-    </script>
-</body>
-</html>
+function charger() {
+  api().then(d => {
+    $('keys').textContent = d.cles; $('lvl').textContent = d.niveau;
+    $('portes').innerHTML = d.portes.map(p => {
+      const ok = d.niveau >= p.niveauRequis && d.cles > 0;
+      return `<div class="row"><span><b>[Porte Rang ${p.rang}]</b> ${p.nom}<br>Niveau requis : ${p.niveauRequis} | ${p.diff}</span>
+              <button class="btn" ${ok ? '' : 'disabled'} onclick="entrer(${p.idx})">Franchir</button></div>`;
+    }).join('');
+  });
+}
+function entrer(idx) {
+  api({ action: 'enter', idx }).then(r => r.ok ? location.href = 'combat.html' : (alert('[SYSTÈME] ' + r.error), charger()));
+}
+charger();
+</script></body></html>
