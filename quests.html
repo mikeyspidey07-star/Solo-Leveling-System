@@ -75,14 +75,14 @@ function build(p){
   const month=Math.max(1,(now.getFullYear()-start.getFullYear())*12+now.getMonth()-start.getMonth()+1);
   const mult=1+(month-1)*.2,d=now.getDay();
   if(d===0){$("title").textContent="[JOUR DE REPOS DU SYSTÈME]";$("main").innerHTML='<p style="color:#34d399;font-weight:bold;margin:20px 0">💤 DIMANCHE : REPOS TOTAL 💤</p>';return false}
-  let bp=25,bs=20,n1="Pompes";
-  if(d===1){bp=15;bs=25}else if(d===2){n1="Pompes Larges";bp=20}else if(d===3){bp=15;bs=30}
-  else if(d===4){n1="Pompes Diamant"}else if(d===5){n1="Pompes Explosives";bp=40}else if(d===6){n1="Pompes Lentes";bp=10;bs=35}
+  let bp=10,bs=20,n1="Pompes";
+  if(d===1){bp=15;bs=15}else if(d===2){n1="Pompes Larges";bp=20}else if(d===3){bp=15;bs=30}
+  else if(d===4){n1="Pompes Diamant"}else if(d===5){n1="Pompes Explosives";bp=1}else if(d===6){n1="Pompes Lentes";bp=10;bs=35}
   bonusExo=n1;
   const rp=Math.round(bp*mult),rs=Math.round(bs*mult),plankSec=(3+month-1)*60;
-  for(let i=1;i<=4;i++)steps.push({type:"pompes",target:rp,label:`${n1} - Série ${i}/4 : ${rp} reps`});
-  for(let i=1;i<=3;i++)steps.push({type:"plank",target:plankSec,t:0,label:`Gainage - Série ${i}/3 : ${plankSec/60} min`});
-  for(let i=1;i<=3;i++)steps.push({type:"squats",target:rs,label:`Squats sautés - Série ${i}/3 : ${rs} reps`});
+  for(let i=1;i<=2;i++)steps.push({type:"pompes",target:rp,label:`${n1} - Série ${i}/2 : ${rp} reps`});
+  for(let i=1;i<=2;i++)steps.push({type:"plank",target:plankSec,t:0,label:`Gainage - Série ${i}/2 : ${plankSec/60} min`});
+  for(let i=1;i<=2;i++)steps.push({type:"squats",target:rs,label:`Squats sautés - Série ${i}/2 : ${rs} reps`});
   return true;
 }
 
@@ -118,7 +118,7 @@ function analyse(lm,dt){
     if(lean>80){resetRep();say("Tiens-toi debout, de profil.");return}
     handleRep(knee,100,160,lean<=60,"buste trop penché, garde le dos droit.","descends plus bas (cuisses parallèles au sol).",s);
   }else{
-    const body=smB(angle(sh,h,a)),tilt=Math.abs(Math.atan2(h.y-sh.y,h.x-sh.x)*180/Math.PI),horiz=Math.min(tilt,180-tilt);
+    const body=smB(angle(sh,h,a)),tilt=Math.abs(Math.atan2(h.y-sh.y,h.x-sh.x)*10/Math.PI),horiz=Math.min(tilt,180-tilt);
     if(horiz>35){resetRep();say("Mets-toi en position (corps à l'horizontale).");return}
     if(s.type==="plank"){
       if(body>=160){s.t+=dt;say("Bien gainé, continue !","good");if(s.t>=s.target)finish()}
