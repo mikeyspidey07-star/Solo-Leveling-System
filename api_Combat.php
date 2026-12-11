@@ -1,11 +1,19 @@
 <?php
 require 'config.php';
 require 'bosses.php';
-header('Content-Type: application/json');
+header('Content-Type: application/json; charset=utf-8');
+set_exception_handler(function ($e) {
+    http_response_code(500);
+    echo json_encode(['error' => $e->getMessage()], JSON_INVALID_UTF8_SUBSTITUTE);
+});
 needLogin();
 
-function rep(array $a, int $c = 200) { http_response_code($c); echo json_encode($a); exit; }
-function pv(array $p): int { return $p['endurance'] * 5 + $p['level'] * 10; }
+function rep(array $a, int $c = 200) {
+    http_response_code($c);
+    echo json_encode($a, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+function pv(array $p): int { return (int)$p['endurance'] * 5 + (int)$p['level'] * 10; }
 
 $id = (int)$_SESSION['pid'];
 $s = $pdo->prepare("SELECT name, level, str, endurance, agility, dungeon_keys FROM players WHERE id=?");
@@ -19,12 +27,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         rep(['joueur' => $p + ['pv' => pv($p)], 'boss' => BOSSES[$i]]);
     }
     if (empty($_SESSION['portes'])) {
-        $k = array_rand(BOSSES, 3); shuffle($k); $_SESSION['portes'] = $k;
+        $k = array_rand(BOSSES, 3);
+        shuffle($k);
+        $_SESSION['portes'] = $k;
     }
-    rep(['cles' => (int)$p['dungeon_keys'], 'niveau' => (int)$p['level'],
-         'portes' => array_map(fn($i) => ['idx' => $i, 'rang' => BOSSES[$i]['rang'], 'nom' => BOSSES[$i]['nom'],
-                                          'niveauRequis' => BOSSES[$i]['niveauRequis'], 'diff' => BOSSES[$i]['diff']],
-                               $_SESSION['portes'])]);
+    $portes = [];
+    foreach ($_SESSION['portes'] as $i) {
+        $portes[] = ['idx' => $i, 'rang' => BOSSES[$i]['rang'], 'nom' => BOSSES[$i]['nom'],
+                     'niveauRequis' => BOSSES[$i]['niveauRequis'], 'diff' => BOSSES[$i]['diff']];
+    }
+    rep(['cles' => (int)$p['dungeon_keys'], 'niveau' => (int)$p['level'], 'portes' => $portes]);
 }
 
 switch ($_POST['action'] ?? '') {
