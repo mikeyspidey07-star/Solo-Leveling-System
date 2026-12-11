@@ -1,36 +1,190 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Combat</title><link rel="stylesheet" href="theme.css"></head>
+<title>Combat</title><link rel="stylesheet" href="theme.css">
+<style>
+.hp{height:14px;background:#1e293b;border-radius:7px;overflow:hidden;margin:6px 0}
+.hp i{display:block;height:100%;width:100%;transition:width .5s}
+#bhp{background:linear-gradient(90deg,#b91c1c,#ef4444)}#php{background:linear-gradient(90deg,#1d4ed8,#60a5fa)}
+.arena{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px}
+@media(max-width:560px){.arena{grid-template-columns:1fr}}
+.card{position:relative;border:1px solid #1e40af;border-radius:8px;padding:10px;background:#080c18;overflow:hidden;text-align:left}
+.card.b{border-color:#b91c1c}
+.fl{position:absolute;left:50%;top:40%;font-weight:bold;font-size:1.6rem;pointer-events:none;animation:up 1s forwards}
+@keyframes up{to{transform:translate(-50%,-60px);opacity:0}}
+.shk{animation:scr .4s}@keyframes scr{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.acts .btn{margin:0;width:100%}
+#ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:9;text-align:center;padding:20px;background:#000e}
+#ov h2{font-size:3rem;letter-spacing:6px;animation:zm 1.2s ease-out}@keyframes zm{from{transform:scale(.3);opacity:0}}
+#ov.win h2{color:#c084fc;text-shadow:0 0 30px #a855f7,0 0 60px #7c3aed}#ov.lose h2{color:#ef4444;text-shadow:0 0 30px #ef4444}
+.sil{font-size:5rem;filter:brightness(0) drop-shadow(0 0 18px #7c3aed);animation:rise 1.6s ease-out}
+@keyframes rise{from{transform:translateY(60px);opacity:0}}
+.sm{font-size:.75rem;color:#94a3b8}
+</style></head>
 <body><div class="box">
   <p class="alert">[ZONE DE COMBAT]</p><h1>Affrontement</h1>
-  <div class="row" style="display:block" id="joueur"></div>
-  <div class="row" style="display:block"><img id="img" class="boss" alt="" onerror="this.style.display='none'"><div id="boss"></div></div>
-  <div class="log" id="log">[SYSTÈME] Le boss vous fait face. Préparez-vous.</div>
-  <button class="btn wide" id="go">Lancer l'Assaut</button>
-  <button class="btn back wide" onclick="location.href='dungeons.html'">Quitter / Retourner aux Portes</button>
+  <div class="arena">
+    <div class="card" id="pc"><b id="pn">Toi</b><div class="hp"><i id="php"></i></div><span id="pt" class="sm"></span></div>
+    <div class="card b" id="bc"><img id="img" class="boss" alt="" onerror="this.style.display='none'"><b id="bn"></b> <span id="ph" class="sm"></span><div class="hp"><i id="bhp"></i></div><span id="bt" class="sm"></span></div>
+  </div>
+  <div class="log" id="next">...</div>
+  <div class="vid" id="vidbox" style="display:none"><video id="video" playsinline muted></video><canvas id="canvas"></canvas></div>
+  <div class="big" id="prog" style="display:none"></div>
+  <div class="log" id="log">Choisis ton action : chaque action demande de vrais exercices.</div>
+  <button class="btn no wide" id="stop" style="display:none">Terminer la série maintenant</button>
+  <div class="acts">
+    <button class="btn" id="a1"></button><button class="btn" id="a2"></button>
+    <button class="btn" id="a3"></button><button class="btn" id="a4"></button>
+  </div>
+  <p class="sm" id="cap"></p>
+  <button class="btn back wide" id="fuite">🏃 Fuir (la clé est perdue)</button>
+  <button class="btn back wide" onclick="location.href='dungeons.html'">Retour aux Portes</button>
 </div>
-<script>
+<div id="ov"><div id="sh"></div><h2 id="oh"></h2><p id="op" style="margin:14px 0"></p>
+  <button class="btn" onclick="location.href='dungeons.html'">Retour aux Portes</button></div>
+
+<script type="module">
+import {PoseLandmarker,FilesetResolver,DrawingUtils} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const $ = id => document.getElementById(id);
+const video = $('video'), canvas = $('canvas'), ctx = canvas.getContext('2d');
+let D = null, busy = false, active = false, running = false, landmarker = null, lastT = -1, lastNow = 0, lastMsg = '';
+let exo = '', need = 0, count = 0, hold = 0, phase = 'up', reached = false, formOk = true, badMsg = '';
+
 const api = b => fetch('api_Combat.php' + (b ? '' : '?v=combat'), b ? { method: 'POST', body: new URLSearchParams(b) } : {})
   .then(r => { if (r.status === 401) { location.href = 'index.php'; throw 0; } return r.json(); });
-const lignes = (o, l) => l.map(([k, n]) => `<div class="stat"><span>${n}</span><b>${o[k]}</b></div>`).join('');
-const showJ = j => $('joueur').innerHTML = `<b>🛡️ ${String(j.name).replace(/</g, '&lt;')} (Niv. ${j.level})</b>`
-  + lignes(j, [['str', 'Force'], ['endurance', 'Endurance'], ['agility', 'Agilité'], ['pv', 'PV']]);
+const say = (m, t = '') => { if (m === lastMsg) return; lastMsg = m; $('log').textContent = m; $('log').className = 'log ' + t; };
+const add = m => { lastMsg = ''; $('log').innerHTML = m + '<br>' + ($('log').dataset.h || ''); $('log').dataset.h = $('log').innerHTML; $('log').className = 'log'; };
+const fl = (el, t, c) => { const s = document.createElement('span'); s.className = 'fl'; s.textContent = t; s.style.color = c; el.appendChild(s); setTimeout(() => s.remove(), 1000); };
+const setBtns = on => ['a1', 'a2', 'a3', 'a4', 'fuite'].forEach(i => $(i).disabled = !on);
+
+// ---------- Détection de pose (même logique que les quêtes et les duels) ----------
+const pt = l => ({ x: l.x * video.videoWidth, y: l.y * video.videoHeight });
+const angle = (a, b, c) => { const x = a.x-b.x, y = a.y-b.y, u = c.x-b.x, v = c.y-b.y, m = Math.hypot(x,y)*Math.hypot(u,v); return m ? Math.acos(Math.max(-1, Math.min(1, (x*u+y*v)/m)))*180/Math.PI : 180; };
+const mk = () => { const h = []; return v => { h.push(v); if (h.length > 4) h.shift(); return h.reduce((a, b) => a + b, 0) / h.length; }; };
+const smA = mk(), smB = mk();
+const SIDES = [[11,13,15,23,25,27],[12,14,16,24,26,28]];
+const pick = lm => { const f = ids => ids.reduce((s, i) => s + (lm[i].visibility || 0), 0); return f(SIDES[0]) >= f(SIDES[1]) ? SIDES[0] : SIDES[1]; };
+const resetRep = () => { phase = 'up'; reached = false; formOk = true; badMsg = ''; };
+const prog = () => { $('prog').textContent = exo === 'gainage' ? `${hold.toFixed(1)} / ${need} s` : `${count} / ${need}`; };
+
+function handleRep(v, down, up, ok, bad, shallow) {
+  if (phase === 'up' && v < up - 15) { phase = 'down'; reached = false; formOk = true; badMsg = ''; }
+  if (phase === 'down') {
+    if (v < down) reached = true;
+    if (!ok) { formOk = false; badMsg = bad; }
+    if (v > up) {
+      phase = 'up';
+      if (reached && formOk) { count++; say('✔ Répétition validée (' + count + ')', 'good'); if (count >= need) finir(); }
+      else say('✘ Refusée : ' + (!reached ? shallow : badMsg), 'bad');
+    }
+  }
+}
+function analyse(lm, dt) {
+  if (!active) return;
+  const ids = pick(lm);
+  if (Math.min(...ids.map(i => lm[i].visibility || 0)) < .5) { say('Place-toi de profil, corps entier visible.'); return; }
+  const [sh, e, w, h, k, a] = ids.map(i => pt(lm[i]));
+  if (exo === 'squats') {
+    const knee = smA(angle(h, k, a)), lean = smB(Math.abs(Math.atan2(sh.x-h.x, h.y-sh.y)*180/Math.PI));
+    if (lean > 80) { resetRep(); say('Tiens-toi debout, de profil.'); return; }
+    handleRep(knee, 100, 160, lean <= 60, 'buste trop penché.', 'descends plus bas.');
+  } else {
+    const body = smB(angle(sh, h, a)), tilt = Math.abs(Math.atan2(h.y-sh.y, h.x-sh.x)*180/Math.PI), horiz = Math.min(tilt, 180-tilt);
+    if (horiz > 35) { resetRep(); say('Mets-toi en position (corps à l’horizontale).'); return; }
+    if (exo === 'gainage') {
+      if (body >= 160) { hold += dt; say('Bien gainé, continue !', 'good'); if (hold >= need) finir(); }
+      else say('Bassin mal aligné : le chrono est en pause.', 'bad');
+    } else handleRep(smA(angle(sh, e, w)), 90, 155, body >= 160, 'corps mal gainé.', 'descends plus bas (coudes sous 90°).');
+  }
+  prog();
+}
+function loop() {
+  if (!running) return;
+  if (video.currentTime !== lastT) {
+    lastT = video.currentTime;
+    const now = performance.now(), dt = Math.min(.2, (now - lastNow) / 1000); lastNow = now;
+    const r = landmarker.detectForVideo(video, now);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (r.landmarks.length) {
+      const lm = r.landmarks[0], du = new DrawingUtils(ctx);
+      du.drawConnectors(lm, PoseLandmarker.POSE_CONNECTIONS, { color: '#60a5fa', lineWidth: 3 });
+      du.drawLandmarks(lm, { color: '#facc15', radius: 3 });
+      analyse(lm, dt);
+    } else say('Aucune personne détectée.');
+  }
+  requestAnimationFrame(loop);
+}
+async function camera() {
+  if (running) return;
+  say("Chargement du modèle d'analyse...");
+  const fs = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  landmarker = await PoseLandmarker.createFromOptions(fs, {
+    baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
+    runningMode: 'VIDEO', numPoses: 1 });
+  video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+  await video.play();
+  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+  $('vidbox').style.display = 'block'; running = true; loop();
+}
+
+// ---------- Interface ----------
+function draw() {
+  const e = D.etat, n = D.besoins, f = b => b.red ? ` (−${b.red} % : ${b.base}→${b.n})` : '';
+  $('pn').textContent = `🛡️ ${D.joueur.name} (Niv. ${D.joueur.level})`;
+  $('php').style.width = Math.max(0, e.php / e.pmax * 100) + '%'; $('pt').textContent = `${Math.max(0, e.php)} / ${e.pmax} PV`;
+  $('bhp').style.width = Math.max(0, e.bhp / e.bmax * 100) + '%'; $('bt').textContent = `${e.bhp} / ${e.bmax} PV`;
+  $('bn').textContent = `⚔️ [${D.boss.rang}] ${D.boss.nom}`; $('ph').textContent = e.phase === 2 ? '· PHASE 2 : FUREUR 👹' : '· Phase 1';
+  if (!$('img').getAttribute('src')) $('img').src = D.boss.image;
+  $('next').textContent = `⚠️ ${D.boss.nom} prépare un coup d’environ ${Math.max(1, e.next - Math.floor(D.joueur.endurance / 4))} PV. Esquive-le au gainage !`;
+  $('a1').textContent = `💪 Attaque : ${n.attaque.n} pompes${f(n.attaque)}`;
+  $('a2').textContent = `🧘 Esquive : gainage ${n.esquive.n} s${f(n.esquive)}`;
+  $('a3').textContent = `🦵 Soin : ${n.soin.n} squats${f(n.soin)}`;
+  $('a4').textContent = `🧪 Potion (${D.potions})`; $('a4').disabled = busy || D.potions < 1;
+  $('cap').textContent = `Fatigue du jour : ${D.reps.jour} / ${D.reps.max} reps`;
+}
+async function lancer(act) {
+  if (busy) return; busy = true; setBtns(false);
+  try { await camera(); } catch (e) { say('Erreur caméra : ' + e.message, 'bad'); busy = false; setBtns(true); draw(); return; }
+  let n = 3; await new Promise(r => { const t = setInterval(() => { if (n > 0) say('Prépare-toi... ' + n--); else { clearInterval(t); r(); } }, 1000); });
+  const r = await api({ action: 'choose', act });
+  if (r.error) { say(r.error, 'bad'); busy = false; setBtns(true); draw(); return; }
+  exo = r.besoin.exo; need = r.besoin.n; count = 0; hold = 0; resetRep(); lastNow = performance.now();
+  $('prog').style.display = 'block'; $('stop').style.display = 'block'; prog(); active = true;
+  say(`GO ! ${exo === 'gainage' ? 'Gainage ' + need + ' s' : need + ' ' + exo}`);
+}
+function finir() {
+  if (!active) return; active = false; $('stop').style.display = 'none';
+  say('Résolution du tour...');
+  api({ action: 'done', reps: exo === 'gainage' ? Math.floor(hold) : count }).then(afficher);
+}
+function afficher(r) {
+  if (r.error) { say(r.error, 'bad'); busy = false; setBtns(true); draw(); return; }
+  $('log').dataset.h = ''; r.log.forEach(add);
+  const x = r.res || {};
+  if (x.dB) fl($('bc'), (x.crit ? '💥' : '') + '-' + x.dB, x.crit ? '#f87171' : '#fff');
+  if (x.dP) fl($('pc'), '-' + x.dP, '#f87171');
+  if (x.heal) fl($('pc'), '+' + x.heal, '#34d399');
+  if (x.dP || x.furie) { document.body.classList.add('shk'); setTimeout(() => document.body.classList.remove('shk'), 500); }
+  D.etat = r.etat; D.besoins = r.besoins; D.potions = r.potions; D.reps = r.reps;
+  $('prog').style.display = 'none';
+  if (r.fin) { draw(); fin(r.fin); return; }
+  busy = false; setBtns(true); draw();
+}
+function fin(f) {
+  setTimeout(() => {
+    $('ov').className = f.win ? 'win' : 'lose'; $('ov').style.display = 'flex';
+    $('oh').textContent = f.win ? 'ARISE' : 'YOU DIED';
+    $('sh').innerHTML = f.win && f.ombre ? `<div class="sil">👤</div><p class="sm" style="color:#c084fc">[ OMBRE EXTRAITE : ${f.nom} ]</p>` : '';
+    $('op').textContent = f.win ? `+${f.xp} XP, +${f.gold} Or` + (f.levelUps ? ` · 👑 LEVEL UP ×${f.levelUps}` : '') + (f.ombre ? '' : ' (ombre déjà possédée)')
+                                : 'Le boss t’a vaincu. −2 STR, −2 END. Équipe-toi et reviens.';
+  }, 900);
+}
+$('a1').onclick = () => lancer('attaque'); $('a2').onclick = () => lancer('esquive'); $('a3').onclick = () => lancer('soin');
+$('a4').onclick = () => { if (busy) return; busy = true; setBtns(false); api({ action: 'potion' }).then(afficher); };
+$('stop').onclick = finir;
+$('fuite').onclick = () => { if (confirm('Fuir ? La clé est perdue.')) api({ action: 'fuite' }).then(() => location.href = 'dungeons.html'); };
 
 api().then(d => {
-  if (d.error) { location.href = 'dungeons.html'; return; }
-  showJ(d.joueur);
-  $('img').src = d.boss.image;
-  $('boss').innerHTML = `<b>⚔️ [${d.boss.rang}] ${d.boss.nom}</b>` + lignes(d.boss, [['force', 'Force'], ['agilite', 'Agilité'], ['pv', 'PV']]);
-});
-
-$('go').onclick = () => api({ action: 'fight' }).then(r => {
-  if (r.error) { alert(r.error); location.href = 'dungeons.html'; return; }
-  $('log').className = 'log ' + (r.win ? 'good' : 'bad');
-  $('log').textContent = r.win ? `[VICTOIRE] ${r.boss} a été vaincu ! Attributs en hausse ⚔️🔥`
-                               : '[ÉCHEC] Le boss vous a surclassé... Pénalité appliquée 💀';
-  showJ(r.joueur);
-  $('go').textContent = 'Retourner aux Portes';
-  $('go').onclick = () => location.href = 'dungeons.html';
+  if (d.error) { alert(d.error); location.href = 'dungeons.html'; return; }
+  D = d; draw();
 });
 </script></body></html>
