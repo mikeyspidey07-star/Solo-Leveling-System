@@ -5,11 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tableau de Bord - Système du Monarque</title>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             background-color: #050b14;
             color: #e2e8f0;
@@ -29,24 +25,9 @@
             padding: 25px;
             text-align: center;
         }
-        .system-alert {
-            color: #60a5fa;
-            font-weight: bold;
-            letter-spacing: 2px;
-            font-size: 0.85rem;
-            margin-bottom: 15px;
-        }
-        .system-header h1 {
-            font-size: 1.4rem;
-            color: #ffffff;
-            text-shadow: 0 0 10px #3b82f6;
-            margin-bottom: 25px;
-        }
-        .button-group {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
+        .system-alert { color: #60a5fa; font-weight: bold; letter-spacing: 2px; font-size: 0.85rem; margin-bottom: 15px; }
+        .system-header h1 { font-size: 1.4rem; color: #ffffff; text-shadow: 0 0 10px #3b82f6; margin-bottom: 25px; }
+        .button-group { display: flex; flex-direction: column; gap: 12px; }
         .sys-btn {
             background: linear-gradient(135deg, #1e40af, #3b82f6);
             color: white;
@@ -72,9 +53,7 @@
             text-align: center !important;
             margin-top: 10px;
         }
-        .back-btn:hover {
-            background: linear-gradient(135deg, #4b5563, #6b7280) !important;
-        }
+        .back-btn:hover { background: linear-gradient(135deg, #4b5563, #6b7280) !important; }
     </style>
 </head>
 <body>
@@ -89,15 +68,14 @@
             <button class="sys-btn" onclick="openPage('quests.html')">2. Quêtes Quotidiennes</button>
             <button class="sys-btn" onclick="openPage('dungeons.html')">3. Portes & Donjons</button>
             <button class="sys-btn" onclick="openPage('shop.html')">4. Boutique du Système</button>
-            <button class="sys-btn" onclick="window.location.href='evolution.html'">5. Évolution & Statistiques du Monarque</button>
+            <button class="sys-btn" onclick="openPage('evolution.html')">5. Évolution & Statistiques du Monarque</button>
+            <button class="sys-btn" onclick="openPage('defis.html')">6. Défis & Duels</button>
             <button class="sys-btn back-btn" onclick="openPage('acceuil.php')"><- Retour à l'accueil</button>
         </div>
     </div>
 
     <script>
-        function openPage(pageName) {
-            window.location.href = pageName;
-        }
+        function openPage(pageName) { window.location.href = pageName; }
     </script>
 </body>
 </html>
