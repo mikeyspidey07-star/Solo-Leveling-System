@@ -12,7 +12,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $pdo->prepare("INSERT INTO players(name, password_hash) VALUES(?, ?)")
                 ->execute([$name, password_hash($pass, PASSWORD_DEFAULT)]);
-            $_SESSION['pid'] = $pdo->lastInsertId();
+            session_regenerate_id(true);
+            $_SESSION['pid'] = (int)$pdo->lastInsertId();
             header('Location: acceuil.php');
             exit;
         } catch (PDOException $e) {
@@ -25,7 +26,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $s->execute([$name]);
         $u = $s->fetch();
         if ($u && password_verify($pass, $u['password_hash'])) {
-            $_SESSION['pid'] = $u['id'];
+            session_regenerate_id(true);
+            $_SESSION['pid'] = (int)$u['id'];
             header('Location: acceuil.php');
             exit;
         }
@@ -57,7 +59,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             overflow: hidden;
         }
 
-        /* Lignes de scan façon interface du Système */
         body::before {
             content: "";
             position: fixed;
@@ -79,7 +80,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             animation: pulse 3s ease-in-out infinite;
         }
 
-        /* Coins lumineux */
         .system-window::before, .system-window::after {
             content: "";
             position: absolute;
