@@ -17,16 +17,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                         WHERE c.challenger_id=? OR c.opponent_id=?
                         ORDER BY c.id DESC LIMIT 30");
     $s->execute([$me, $me]);
-    $rows = $s->fetchAll();
-    foreach ($rows as &$r) {
-        if ($r['status'] !== 'finished') {          // temps cachés tant que le duel n'est pas terminé
+
+    $actifs = []; $histo = [];
+    foreach ($s->fetchAll() as $r) {
+        if (in_array($r['status'], ['pending', 'accepted'], true)) {
+            // temps cachés tant que le duel n'est pas terminé
             $r['joue_challenger'] = $r['time_challenger'] !== null;
             $r['joue_opponent']   = $r['time_opponent'] !== null;
             unset($r['time_challenger'], $r['time_opponent']);
+            $actifs[] = $r;
+        } elseif (count($histo) < 2) {
+            $histo[] = $r;
         }
     }
-    unset($r);
-    echo json_encode(['me' => $me, 'defis' => $rows]);
+    echo json_encode(['me' => $me, 'actifs' => $actifs, 'historique' => $histo]);
     exit;
 }
 
