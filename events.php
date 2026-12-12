@@ -1,5 +1,5 @@
 <?php
-const POINTS = ['quete' => 100, 'quete_bonus' => 200, 'duel_gagne' => 60, 'duel_perdu' => 20, 'duel_nul' => 40];
+const POINTS = ['quete' => 100, 'quete_bonus' => 200, 'duel_gagne' => 60, 'duel_perdu' => 20, 'duel_nul' => 40, 'boss' => 80];
 
 function ajouterEvenement(PDO $pdo, int $playerId, string $type): void {
     if (!isset(POINTS[$type])) return;
