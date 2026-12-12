@@ -2,6 +2,7 @@
 require 'config.php';
 require 'bosses.php';
 require 'items.php';
+require_once 'events.php';
 header('Content-Type: application/json; charset=utf-8');
 set_exception_handler(function ($e) {
     http_response_code(500);
@@ -71,7 +72,9 @@ function victoire(PDO $pdo, int $id, array $p, array $b, int $i): array {
     $pdo->prepare("UPDATE players SET xp=?, level=?, max_xp=?, gold=gold+?, str=str+1, endurance=endurance+1, agility=agility+1 WHERE id=?")
         ->execute([$x, $lv, $mx, $gold, $id]);
     $n = $pdo->prepare("INSERT IGNORE INTO shadows(player_id,boss) VALUES(?,?)"); $n->execute([$id, $i]);
+    ajouterEvenement($pdo, $id, 'boss');
     return ['win'=>true, 'xp'=>$xp, 'gold'=>$gold, 'levelUps'=>$up, 'ombre'=>$n->rowCount() > 0, 'nom'=>$b['nom']];
+
 }
 function defaite(PDO $pdo, int $id): array {
     $pdo->prepare("UPDATE players SET str=GREATEST(5,str-2), endurance=GREATEST(5,endurance-2) WHERE id=?")->execute([$id]);
