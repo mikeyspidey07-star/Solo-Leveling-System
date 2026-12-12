@@ -35,9 +35,17 @@ function traiterUpdate(PDO $pdo, array $u): void {
     $p = joueurParChat($pdo, $chat);
 
     if (preg_match('/^\/start\s+(\w+)$/', $text, $m)) {
-        $s = $pdo->prepare("UPDATE players SET telegram_chat_id=?, link_code=NULL WHERE link_code=?");
-        $s->execute([$chat, $m[1]]);
-        envoyer($chat, $s->rowCount() ? "✅ Compte lié. Le Système te surveille, Chasseur." : "❌ Code invalide ou expiré. Reclique sur « Lier mon Telegram » sur le site.");
+        $s = $pdo->prepare("SELECT id, name FROM players WHERE link_code=?");
+        $s->execute([$m[1]]);
+        $cible = $s->fetch();
+        if (!$cible) {
+            envoyer($chat, "❌ Code invalide ou expiré. Reclique sur « Lier mon Telegram » sur le site.");
+            return;
+        }
+        // un chat Telegram = un seul compte
+        $pdo->prepare("UPDATE players SET telegram_chat_id=NULL WHERE telegram_chat_id=?")->execute([$chat]);
+        $pdo->prepare("UPDATE players SET telegram_chat_id=?, link_code=NULL WHERE id=?")->execute([$chat, $cible['id']]);
+        envoyer($chat, "✅ Compte « {$cible['name']} » lié. Le Système te surveille, Chasseur.");
 
     } elseif (!$p) {
         envoyer($chat, "Compte non lié. Utilise le bouton « Lier mon Telegram » sur le site.");
