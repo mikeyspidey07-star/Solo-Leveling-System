@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guilde</title><link rel="stylesheet" href="theme.css">
+<style>.sm{color:#94a3b8;font-size:.75rem}h1.s{margin-top:14px;font-size:1.05rem}</style></head>
+<body><div class="box">
+  <p class="alert">[GUILDES DES CHASSEURS]</p><h1>Guilde</h1>
+  <p id="info" style="margin:6px 0;color:#93c5fd"></p>
+  <div id="contenu">Chargement...</div>
+  <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const OBJ = { pompes: [10, 15, 20, 30, 40, 50], squats: [15, 20, 30, 40, 50, 60] };
+const ROLE = { chef: '👑 Chef', bras: '⚔️ Bras droit', membre: '' };
+const api = b => fetch('api_Guilde.php', b ? { method: 'POST', body: new URLSearchParams(b) } : {})
+  .then(r => { if (r.status === 401) { location.href = 'index.php'; throw 0; } return r.json(); });
+const act = b => api(b).then(r => { $('info').textContent = r.msg || r.error || ''; charger(); });
+const creer = () => act({ action: 'create', nom: $('nom').value, emblem: $('emb').value, motto: $('dev').value });
+const defier = () => act({ action: 'challenge', exercise: $('exo').value, target: $('obj').value });
+const majObj = () => { $('obj').innerHTML = OBJ[$('exo').value].map(n => `<option value="${n}">${n} répétitions</option>`).join(''); };
+
+function classement(d) {
+  return `<h1 class="s">🏆 Classement des guildes (cycle ${d.cycle.num})</h1>` +
+    (d.liste.length ? d.liste.map((x, i) => `<div class="row"><span>${i + 1}. ${esc(x.emblem)} <b>${esc(x.name)}</b> (${x.membres}/${d.max})<br><span class="sm">${esc(x.motto)}</span></span><span>${x.pts} pts</span></div>`).join('') : 'Aucune guilde.');
+}
+
+function charger() {
+  api().then(d => {
+    const g = d.guilde; let h = '';
+    if (!g) {
+      h += d.niveau < d.min
+        ? `<div class="row" style="display:block">🔒 Les guildes s'ouvrent au <b>rang C (niveau ${d.min})</b>. Tu es niveau ${d.niveau}.</div>`
+        : `<div class="row" style="display:block"><b>🏰 Fonder une guilde (${d.prix} Or)</b>
+            <input id="nom" placeholder="Nom (3 à 20 caractères)" maxlength="20">
+            <select id="emb">${d.emblemes.map(e => `<option>${e}</option>`).join('')}</select>
+            <input id="dev" placeholder="Devise (facultatif)" maxlength="60">
+            <button class="btn wide" onclick="creer()">Fonder ma guilde (tu as ${d.gold} Or)</button></div>`;
+      h += '<h1 class="s">Rejoindre une guilde</h1>' + (d.liste.length ? d.liste.map(x =>
+        `<div class="row"><span>${esc(x.emblem)} <b>${esc(x.name)}</b> (${x.membres}/${d.max})<br><span class="sm">${esc(x.motto)} · ${x.pts} pts</span></span>
+         <button class="btn" ${d.niveau < d.min || x.membres >= d.max ? 'disabled' : ''} onclick="act({action:'join',id:${x.id}})">Rejoindre</button></div>`).join('') : 'Aucune guilde pour le moment.');
+    } else {
+      const chef = g.role === 'chef';
+      h += `<div class="gold">${esc(g.emblem)} <b>${esc(g.name)}</b><br><span class="sm">${esc(g.motto)}</span><br>Ton rôle : ${g.role} · ${g.pts} pts ce cycle</div>`;
+      h += g.membres.map(m => `<div class="row"><span><b>${esc(m.name)}</b> (Niv. ${m.level}) ${ROLE[m.role]}<br><span class="sm">${m.pts} pts</span></span><span>` +
+        (chef && m.id != d.me ? (m.role === 'membre' ? `<button class="btn" onclick="act({action:'promote',id:${m.id}})">⬆️</button> ` : '') +
+          (m.role === 'bras' ? `<button class="btn" onclick="act({action:'demote',id:${m.id}})">⬇️</button> ` : '') +
+          `<button class="btn no" onclick="if(confirm('Expulser ce membre ?'))act({action:'kick',id:${m.id}})">✖</button>` : '') + `</span></div>`).join('');
+      h += '<h1 class="s">👑 Titre de chef</h1>';
+      if (g.titre) h += `<div class="row" style="display:block">⚔️ <b>${esc(g.titre.challenger)}</b> défie le chef : ${g.titre.target} ${g.titre.exercise} au chrono (statut : ${g.titre.status}).<br>
+        <a class="btn" href="defis.html">Aller aux Défis & Duels</a></div>`;
+      else if (chef) h += '<div class="row" style="display:block">N’importe quel membre peut te défier pour ton titre. En cas d’égalité, tu le gardes.</div>';
+      else if (g.cd) h += `<div class="row" style="display:block">⏳ Nouvel essai possible le ${esc(g.cd)}.</div>`;
+      else h += `<div class="row" style="display:block"><b>Défier le chef</b> (duel au chrono)
+        <select id="exo" onchange="majObj()"><option value="pompes">Pompes</option><option value="squats">Squats</option></select>
+        <select id="obj"></select><button class="btn no wide" onclick="defier()">👑 Défier pour le titre</button></div>`;
+      h += `<button class="btn back wide" onclick="if(confirm('Quitter la guilde ?'))act({action:'leave'})">Quitter la guilde</button>`;
+    }
+    $('contenu').innerHTML = h + classement(d);
+    if ($('exo')) majObj();
+  }).catch(e => { if (e !== 0) $('contenu').textContent = 'Erreur serveur.'; });
+}
+charger();
+</script></body></html>
