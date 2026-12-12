@@ -1,29 +1,44 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Classement</title><link rel="stylesheet" href="theme.css">
-<style>.sm{color:#94a3b8;font-size:.75rem}</style></head>
+<style>.sm{color:#94a3b8;font-size:.75rem}h1.s{margin-top:16px;font-size:1.05rem}.note{border:1px dashed #3b82f6;border-radius:8px;padding:8px;margin:10px 0;text-align:left}</style></head>
 <body><div class="box">
-  <p class="alert">[CLASSEMENT DES CHASSEURS]</p><h1>Classement du cycle</h1>
+  <p class="alert">[CLASSEMENT DES CHASSEURS]</p><h1>Classement</h1>
   <div class="gold" id="cy">Chargement...</div>
+  <div class="note sm">Deux classements différents : le <b>cycle</b> récompense l’activité des 4 derniers jours (points), le <b>général</b> récompense la progression totale (niveau). Un chasseur peut donc être mieux placé dans l’un que dans l’autre.</div>
+
+  <h1 class="s">🔥 Cycle en cours : points sur 4 jours</h1>
   <div id="live"></div>
-  <h1 style="margin-top:14px">Dernier classement publié</h1><div id="prec"></div>
-  <h1 style="margin-top:14px">Classement général (niveau)</h1><div id="gen"></div>
-  <p class="sm">Points : quête 100 · quête bonus 200 · boss vaincu 80 · duel gagné 60. Un cycle dure 4 jours.</p>
+
+  <h1 class="s">📜 Dernier cycle publié</h1>
+  <div id="prec"></div>
+
+  <h1 class="s">👑 Classement général : par niveau</h1>
+  <div id="gen"></div>
+
+  <p class="sm">Points : quête 100 · quête bonus 200 · boss vaincu 80 · duel gagné 60 · duel perdu 20 · égalité 40.<br>
+  À égalité de points, le niveau départage. À égalité de niveau, l’XP puis l’ancienneté.</p>
   <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
 </div>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const med = ['🥇', '🥈', '🥉'];
-const ligne = (i, nom, val, moi) => `<div class="row" style="${moi ? 'border-color:#facc15' : ''}"><span>${med[i] || (i + 1) + '.'} <b>${esc(nom)}</b></span><span>${val}</span></div>`;
+const ligne = (i, nom, val, moi, medaille = true) =>
+  `<div class="row" style="${moi ? 'border-color:#facc15' : ''}"><span>${medaille && med[i] ? med[i] : (i + 1) + '.'} <b>${esc(nom)}</b></span><span>${val}</span></div>`;
+
 fetch('api_Classement.php').then(r => { if (r.status === 401) { location.href = 'index.php'; return; } return r.json(); }).then(d => {
   if (!d) return;
   const j = Math.max(0, Math.ceil((d.cycle.fin_ts - d.cycle.now) / 86400));
   $('cy').innerHTML = `Cycle ${d.cycle.num} · fin dans ${j} jour(s)<br>Ton rang : <b>${d.moi.rang}</b> / ${d.moi.total} · ${d.moi.pts} pts`;
-  $('live').innerHTML = d.live.map((x, i) => ligne(i, x.name + ' (Niv. ' + x.level + ')', x.pts + ' pts', x.moi)).join('');
+
+  $('live').innerHTML = d.live.map((x, i) =>
+    ligne(i, x.name, `<b>${x.pts} pts</b> · Niv. ${x.level}`, x.moi, x.pts > 0)).join('');
+
   $('prec').innerHTML = d.prec.liste.length
-    ? `<p class="sm">Cycle ${d.prec.cycle}</p>` + d.prec.liste.map((x, i) => ligne(i, x.name, x.pts + ' pts', false)).join('')
-    : 'Pas encore de classement publié (le premier sort à la fin du cycle 1).';
-  $('gen').innerHTML = d.general.map((x, i) => ligne(i, x.name, 'Niv. ' + x.level, false)).join('');
+    ? `<p class="sm">Cycle ${d.prec.cycle}</p>` + d.prec.liste.map((x, i) => ligne(i, x.name, `<b>${x.pts} pts</b>`, false, x.pts > 0)).join('')
+    : '<p class="sm">Pas encore de classement publié : le premier sort à la fin du cycle 1 et part aussi sur Telegram.</p>';
+
+  $('gen').innerHTML = d.general.map((x, i) => ligne(i, x.name, `<b>Niv. ${x.level}</b>`, false)).join('');
 });
 </script></body></html>
