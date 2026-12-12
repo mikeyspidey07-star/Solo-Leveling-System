@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portes & Raids</title><link rel="stylesheet" href="theme.css">
+<style>
+.tabs{display:flex;gap:6px;margin:10px 0}.tab{flex:1;background:#1e3a8a;color:#fff;border:0;padding:9px;border-radius:6px;font:inherit;font-weight:bold;cursor:pointer}
+.tab.on{background:#3b82f6;box-shadow:0 0 12px #3b82f6}.sec{display:none}.sec.on{display:block}
+.sm{color:#94a3b8;font-size:.75rem}
+</style></head>
+<body><div class="box">
+  <p class="alert">[PORTES & RAIDS]</p><h1>Portes & Raids</h1>
+  <div class="gold" id="hud">Chargement...</div>
+  <div class="tabs">
+    <button class="tab on" data-t="p">🔵 Portes</button>
+    <button class="tab" data-t="r">🔴 Raids</button>
+    <button class="tab" data-t="g">🟣 Guilde</button>
+  </div>
+
+  <div class="sec on" id="p">
+    <button class="btn ok wide" id="reprise" style="display:none" onclick="location.href='combat.html'">▶ Reprendre un combat en cours</button>
+    <div id="portes">Chargement...</div>
+    <button class="btn wide" id="rr" onclick="api({action:'reroll'}).then(charger)">🔄 Nouvelles portes</button>
+  </div>
+  <div class="sec" id="r"><div class="row" style="display:block">🔴 <b>Raids solo</b><br>3 raids par palier : enchaînement, boss à mécanique, survie. 2 clés par raid, progression sauvegardée, objets rares.<br><span class="sm">Arrive à la prochaine mise à jour.</span></div></div>
+  <div class="sec" id="g"><div class="row" style="display:block" id="gtxt"></div></div>
+
+  <button class="btn back wide" onclick="location.href='equip.html'">🎒 Équipement</button>
+  <button class="btn back wide" onclick="location.href='shop.html'">🛒 Boutique</button>
+  <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const api = b => fetch('api_Combat.php', b ? { method: 'POST', body: new URLSearchParams(b) } : {})
+  .then(async r => {
+    if (r.status === 401) { location.href = 'index.php'; throw 0; }
+    const t = await r.text();
+    try { return JSON.parse(t); } catch (e) { throw new Error('Réponse non JSON (' + r.status + ') : ' + (t.slice(0, 600) || '[vide]')); }
+  });
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('on')); t.classList.add('on');
+  document.querySelectorAll('.sec').forEach(s => s.classList.toggle('on', s.id === t.dataset.t));
+});
+
+function charger() {
+  api().then(d => {
+    $('hud').innerHTML = `🔑 Clés : ${d.cles} | Niveau ${d.niveau} · Rang [${d.rang}] · Palier ${d.palier}`;
+    $('reprise').style.display = d.combat ? 'block' : 'none';
+    $('gtxt').innerHTML = d.niveau < 10
+      ? '🔒 <b>Raids de guilde</b> : rang C requis (niveau 10).'
+      : '🟣 <b>Raids de guilde</b> : 2 à 5 membres, PV du boss partagés, fenêtre de 5 jours.<br><span class="sm">Arrive à la prochaine mise à jour.</span>';
+    if (d.ferme) {
+      $('rr').disabled = true;
+      $('portes').innerHTML = `<div class="row" style="display:block">🔒 <b>Portes fermées</b><br>Elles s'ouvrent les jours de repos : <b>mardi, vendredi et dimanche</b>.<br>Aujourd'hui, fais ta quête pour gagner des clés.<br><a class="btn" href="quests.html">⚔️ Aller à la quête</a></div>`;
+      return;
+    }
+    $('rr').disabled = false;
+    $('portes').innerHTML = d.portes.map(p => {
+      const risque = d.niveau < p.niveauRequis;
+      return `<div class="row"><span><b>[Porte Rang ${p.rang}]</b> ${esc(p.nom)}<br><span class="sm">Palier ${p.palier} · niveau conseillé ${p.niveauRequis} · ${p.diff}</span>
+        ${risque ? '<br><span style="color:#f87171">☠️ Très dangereux pour ton niveau</span>' : ''}</span>
+        <button class="btn ${risque ? 'no' : ''}" ${d.cles > 0 ? '' : 'disabled'} onclick="entrer('${p.id}')">Franchir</button></div>`;
+    }).join('');
+  }).catch(e => { if (e !== 0) $('portes').textContent = e.message; });
+}
+function entrer(id) {
+  api({ action: 'enter', id })
+    .then(r => r.ok ? location.href = 'combat.html' : (alert('[SYSTÈME] ' + r.error), charger()))
+    .catch(e => { if (e !== 0) alert(e.message); });
+}
+charger();
+</script></body></html>
