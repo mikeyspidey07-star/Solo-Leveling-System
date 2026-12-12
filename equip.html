@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Équipement</title><link rel="stylesheet" href="theme.css">
+<style>
+.sm{color:#94a3b8;font-size:.75rem}h1.s{margin-top:14px;font-size:1.05rem}
+.slot{border:2px dashed #1e40af;border-radius:8px;padding:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left}
+.slot.plein{border-style:solid;border-color:var(--c);box-shadow:0 0 10px var(--c)}
+.slot b{color:var(--c,#e2e8f0)}
+</style></head>
+<body><div class="box">
+  <p class="alert">[ÉQUIPEMENT DU MONARQUE]</p><h1>Équipement & Inventaire</h1>
+  <p id="info" style="color:#93c5fd;margin-bottom:6px"></p>
+  <div class="gold" id="res">Chargement...</div>
+  <h1 class="s">Emplacements</h1><div id="slots"></div>
+  <h1 class="s">Objets possédés</h1><div id="poss"></div>
+  <div class="row" style="display:block"><b>🎒 Consommables</b><br><span id="cons" class="sm"></span></div>
+  <p class="sm">Seul l’objet équipé compte. Les réductions de reps sont plafonnées à 50 % au total.</p>
+  <button class="btn wide" onclick="location.href='shop.html'">🛒 Boutique</button>
+  <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const C = { common: '#94a3b8', rare: '#3b82f6', epic: '#a855f7', legend: '#fbbf24' };
+const pc = x => Math.round(x * 100) + ' %';
+const api = b => fetch('api_Equipement.php', b ? { method: 'POST', body: new URLSearchParams(b) } : {})
+  .then(r => { if (r.status === 401) { location.href = 'index.php'; throw 0; } return r.json(); });
+const act = b => api(b).then(maj);
+
+function maj(d) {
+  $('info').textContent = d.msg || '';
+  const b = d.bonus;
+  $('res').innerHTML = `Pompes −${pc(b.pompes)} · Gainage −${pc(b.gainage)} · Squats −${pc(b.squats)}<br>XP +${pc(b.xp)} · Or +${pc(b.or)} · Dégâts reçus −${pc(b.res)}${b.second ? ' · 📿 2e chance' : ''}`;
+  $('slots').innerHTML = d.slots.map(s => s.item
+    ? `<div class="slot plein" style="--c:${C[s.item.r]}"><span class="sm">${s.nom}</span><span style="flex:1"><b>${s.item.ic} ${s.item.nom}</b><br><span class="sm">${s.item.desc}</span></span><button class="btn back" onclick="act({action:'unequip',slot:'${s.slot}'})">Retirer</button></div>`
+    : `<div class="slot"><span class="sm">${s.nom}</span><span class="sm">Vide</span></div>`).join('');
+  $('poss').innerHTML = d.possedes.length ? d.possedes.map(i =>
+    `<div class="row"><span><b style="color:${C[i.r]}">${i.ic} ${i.nom}</b><br><span class="sm">${i.desc}</span></span>
+     ${i.equipe ? '<span class="sm">✔ Équipé</span>' : `<button class="btn" onclick="act({action:'equip',id:'${i.id}'})">Équiper</button>`}</div>`).join('')
+    : '<p class="sm">Aucun objet d’équipement. Va à la boutique.</p>';
+  $('cons').textContent = `🧪 ${d.potions} potion(s) · 🔑 ${d.cles} clé(s)`;
+}
+api().then(maj);
+</script></body></html>
