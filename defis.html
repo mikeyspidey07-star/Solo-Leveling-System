@@ -16,7 +16,11 @@
   <button class="btn wide" onclick="envoyer()">⚔️ Envoyer le défi</button>
   <p id="info" style="margin:10px 0;color:#93c5fd"></p>
 
-  <div id="liste">Chargement...</div>
+  <h1 style="font-size:1.05rem;margin-top:12px">En cours</h1>
+  <div id="actifs">Chargement...</div>
+  <h1 style="font-size:1.05rem;margin-top:12px">Les 2 derniers duels</h1>
+  <div id="histo"></div>
+
   <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
 </div>
 <script>
@@ -54,10 +58,14 @@ function ligne(d, me) {
     else if (d['lance_' + moi] == 1) etat = '⏱ Duel lancé (pas de seconde chance)';
     else { etat = '⚔️ À toi de jouer'; actions = `<a class="btn" href="duel.html?id=${d.id}&exo=${d.exercise}">Jouer</a>`; }
   } else if (d.status === 'finished') {
-    const mien = moi === 'challenger' ? d.time_challenger : d.time_opponent;
-    const sien = moi === 'challenger' ? d.time_opponent : d.time_challenger;
-    etat = (d.winner_id == null ? '🤝 Égalité' : d.winner_id == me ? '🏆 Victoire' : '💀 Défaite') + ` (${fmt(mien)} - ${fmt(sien)})`;
-  } else etat = d.status === 'declined' ? '❌ Refusé' : '⌛ Expiré';
+    const chrono = `${esc(d.challenger)} ${fmt(d.time_challenger)} · ${esc(d.opponent)} ${fmt(d.time_opponent)}`;
+    if (d.winner_id == null) etat = `🤝 Égalité<br><small>${chrono}</small>`;
+    else {
+      const cGagne = d.winner_id == d.challenger_id;
+      etat = `🏆 Vainqueur : <b>${esc(cGagne ? d.challenger : d.opponent)}</b> · 💀 Vaincu : <b>${esc(cGagne ? d.opponent : d.challenger)}</b><br><small>${chrono}</small>`;
+    }
+  } else if (d.status === 'declined') etat = `❌ Refusé par <b>${esc(d.opponent)}</b>`;
+  else etat = '⌛ Expiré';
 
   return `<div class="row"><span>vs <b>${esc(adv)}</b> : ${d.target} ${d.exercise}<br>${etat}</span><span>${actions}</span></div>`;
 }
@@ -65,7 +73,11 @@ function ligne(d, me) {
 function charger() {
   fetch('api_Defis.php')
     .then(r => { if (r.status === 401) { location.href = 'index.php'; return; } return r.json(); })
-    .then(d => { if (d) $('liste').innerHTML = d.defis.length ? d.defis.map(x => ligne(x, d.me)).join('') : 'Aucun défi pour le moment.'; });
+    .then(d => {
+      if (!d) return;
+      $('actifs').innerHTML = d.actifs.length ? d.actifs.map(x => ligne(x, d.me)).join('') : 'Aucun défi en cours.';
+      $('histo').innerHTML = d.historique.length ? d.historique.map(x => ligne(x, d.me)).join('') : 'Aucun duel terminé pour le moment.';
+    });
 }
 charger();
 </script>
