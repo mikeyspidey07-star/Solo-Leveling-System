@@ -5,7 +5,7 @@ require_once __DIR__ . '/bosses.php';
 const TYPES_RAID = ['chaine' => 'Enchaînement', 'meca' => 'Boss à mécanique', 'survie' => 'Survie'];
 const NOTES_MOD = [
     ''         => 'Étages enchaînés : tes PV ne se régénèrent pas entre les étages.',
-    'cyclique' => 'Coup mortel tous les 3 tours : esquive-le au gainage !',
+    'cyclique' => 'Coup mortel tous les 3 tours : invoque une ombre-bouclier ou soigne-toi avant !',
     'regen'    => 'Le boss se régénère de 5 % par tour : attaque vite !',
     'bouclier' => 'Bouclier aux tours impairs : tes attaques font 60 % de dégâts en moins.',
     'poison'   => 'Poison : −3 % de PV par tour, et le temps est limité.',
