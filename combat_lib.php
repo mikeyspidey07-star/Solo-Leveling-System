@@ -7,10 +7,12 @@ require_once __DIR__ . '/events.php';
 require_once __DIR__ . '/notify.php';
 
 const REPS_MAX_JOUR = 80;
-const BASE   = ['attaque'=>['pompes',4], 'esquive'=>['gainage',10], 'soin'=>['squats',5]];
+const BASE_PORTE = ['attaque'=>['pompes',4], 'esquive'=>['gainage',10], 'soin'=>['squats',5]];
+const BASE_RAID  = ['attaque'=>['pompes',4], 'soin'=>['gainage',10], 'invocation'=>['squats',5]];
 const MIN_MS = ['pompes'=>800, 'squats'=>900];
 const SQL_J  = "SELECT name,level,xp,max_xp,str,endurance,agility,dungeon_keys,created_at,reps_jour,reps_date FROM players WHERE id=?";
 
+function actionsPour(string $type): array { return $type === 'porte' ? BASE_PORTE : BASE_RAID; }
 function rep(array $a, int $c = 200) { http_response_code($c); echo json_encode($a, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE); exit; }
 function non(string $m) { rep(['ok' => false, 'msg' => $m]); }
 function ms(): int { return (int)round(microtime(true) * 1000); }
@@ -37,21 +39,85 @@ function nouveauCombat(array $p, array $b, string $type, string $mod = '', array
     return $extra + ['type'=>$type, 'b'=>$b, 'php'=>$pm, 'pmax'=>$pm, 'bhp'=>$b['pv'], 'bmax'=>$b['pv'], 'phase'=>1, 'tour'=>1,
                      'second'=>false, 'next'=>coup($b, 1), 'pending'=>null, 'mod'=>$mod];
 }
-function besoin(string $a, array $p, array $b, array $bon): array {
-    [$exo, $base] = BASE[$a];
-    $brut = $base * (1 + (mois($p) - 1) * .2) * min(1.6, 1 + .05 * ($b['palier'] - 1));
-    $r = $bon[$exo] ?? 0;
-    return ['exo'=>$exo, 'n'=>(int)max($exo === 'gainage' ? 3 : 1, round($brut * (1 - $r))), 'base'=>(int)round($brut), 'red'=>(int)round($r * 100)];
+
+// ---------- Ombres ----------
+function bossParId(string $id): ?array {
+    $B = tousBosses();
+    if (isset($B[$id])) return $B[$id];
+    if (strpos($id, 'raid_') === 0) {
+        $rid = substr($id, 5);
+        if (isset(RAIDS_PERSO[$rid])) { $st = stagesRaid($rid); return end($st); }
+        if (isset(RAIDS_GUILDE[$rid])) return bossGuilde($rid);
+    }
+    return null;
 }
-function payload(array $p, array $cb, array $bon, array $inv): array {
-    $b = $cb['b']; $bs = [];
-    foreach (BASE as $a => $_) $bs[$a] = besoin($a, $p, $b, $bon);
+function typeOmbre(string $sid): string { return ['attaque', 'garde', 'mixte'][(crc32($sid) & 0x7fffffff) % 3]; }
+function serieOmbre(string $sid, array $b): int { return 1 + intdiv(max(1, (int)$b['palier']) - 1, 3) + (strpos($sid, 'raid_') === 0 ? 1 : 0); }
+function ombreDe(string $sid, array $b): array {
+    $t = typeOmbre($sid);
+    $base = $b['force'] * 1.1 + $b['agilite'] * 0.5;
+    return ['id'=>$sid, 'nom'=>$b['nom'], 'type'=>$t,
+            'atk'=>(int)round($base * ['attaque'=>1.3, 'garde'=>.4, 'mixte'=>.8][$t]),
+            'def'=>['attaque'=>0, 'garde'=>.4, 'mixte'=>.2][$t], 'tours'=>3];
+}
+function besoin(string $a, array $p, array $b, array $bon, array $table, int $series = 1): array {
+    [$exo, $base] = $table[$a];
+    $brut = $base * $series * (1 + (mois($p) - 1) * .2) * min(1.6, 1 + .05 * ($b['palier'] - 1));
+    $r = $bon[$exo] ?? 0;
+    return ['exo'=>$exo, 'n'=>(int)max($exo === 'gainage' ? 3 : 1, round($brut * (1 - $r))), 'base'=>(int)round($brut), 'red'=>(int)round($r * 100), 'series'=>$series];
+}
+function ombresDispo(PDO $pdo, int $pid, array $p, array $cb, array $bon): array {
+    $s = $pdo->prepare("SELECT boss_id FROM shadows WHERE player_id=?"); $s->execute([$pid]);
+    $out = []; $vu = $cb['ombres_utilisees'] ?? [];
+    foreach ($s->fetchAll(PDO::FETCH_COLUMN) as $sid) {
+        $b = bossParId($sid);
+        if (!$b) continue;
+        $o = ombreDe($sid, $b); $ser = serieOmbre($sid, $b);
+        $n = besoin('invocation', $p, $cb['b'], $bon, BASE_RAID, $ser);
+        $out[] = ['id'=>$sid, 'nom'=>$b['nom'], 'type'=>$o['type'], 'atk'=>$o['atk'], 'def'=>(int)round($o['def'] * 100),
+                  'series'=>$ser, 'n'=>$n['n'], 'palier'=>(int)$b['palier'], 'utilisee'=>in_array($sid, $vu, true)];
+    }
+    usort($out, fn($a, $b) => $b['palier'] <=> $a['palier'] ?: strcmp($a['nom'], $b['nom']));
+    return $out;
+}
+// Extraction optionnelle : la victoire propose l'ombre, le joueur décide
+function proposerOmbre(PDO $pdo, int $pid, string $sid): bool {
+    $s = $pdo->prepare("SELECT COUNT(*) FROM shadows WHERE player_id=? AND boss_id=?"); $s->execute([$pid, $sid]);
+    if ($s->fetchColumn() > 0) return false;
+    $pdo->prepare("REPLACE INTO shadow_offers(player_id,boss_id) VALUES(?,?)")->execute([$pid, $sid]);
+    return true;
+}
+function offreEnCours(PDO $pdo, int $pid): ?array {
+    $s = $pdo->prepare("SELECT boss_id FROM shadow_offers WHERE player_id=?"); $s->execute([$pid]);
+    $id = $s->fetchColumn();
+    if (!$id) return null;
+    $b = bossParId($id);
+    return $b ? ['id'=>$id, 'nom'=>$b['nom'], 'palier'=>(int)$b['palier']] : null;
+}
+function repondreOffre(PDO $pdo, int $pid, bool $oui): array {
+    $o = offreEnCours($pdo, $pid);
+    if (!$o) return ['ok'=>false, 'msg'=>'Aucune ombre à extraire.'];
+    $pdo->prepare("DELETE FROM shadow_offers WHERE player_id=?")->execute([$pid]);
+    if ($oui) {
+        $pdo->prepare("INSERT IGNORE INTO shadows(player_id,boss_id) VALUES(?,?)")->execute([$pid, $o['id']]);
+        return ['ok'=>true, 'msg'=>"👤 Ombre extraite : {$o['nom']}. Elle rejoint ton armée !"];
+    }
+    return ['ok'=>true, 'msg'=>"Tu laisses l'ombre de {$o['nom']} s'éteindre."];
+}
+
+function payload(PDO $pdo, array $p, array $cb, array $bon, array $inv): array {
+    $b = $cb['b']; $table = actionsPour($cb['type']); $bs = [];
+    foreach ($table as $a => $_) if ($a !== 'invocation') $bs[$a] = besoin($a, $p, $b, $bon, $table);
+    $raid = $cb['type'] !== 'porte';
     $r = $cb['type'] === 'raid' ? $cb['raid'] : null;
     return ['joueur'=>['name'=>$p['name'], 'level'=>(int)$p['level'], 'str'=>(int)$p['str'], 'endurance'=>(int)$p['endurance'], 'agility'=>(int)$p['agility']],
             'boss'=>['nom'=>$b['nom'], 'rang'=>$b['rang'], 'image'=>$b['image']],
             'etat'=>['php'=>$cb['php'], 'pmax'=>$cb['pmax'], 'bhp'=>max(0, $cb['bhp']), 'bmax'=>$cb['bmax'], 'phase'=>$cb['phase'], 'next'=>$cb['next']],
             'besoins'=>$bs, 'potions'=>(int)($inv['potion'] ?? 0), 'reps'=>['jour'=>repsJour($p), 'max'=>REPS_MAX_JOUR],
-            'type'=>$cb['type'], 'note'=>NOTES_MOD[$cb['mod']] ?? '',
+            'type'=>$cb['type'], 'mode'=>$raid ? 'raid' : 'porte',
+            'note'=>$raid ? (NOTES_MOD[$cb['mod'] ?? ''] ?? '') : '',
+            'ombres'=>$raid ? ombresDispo($pdo, (int)$_SESSION['pid'], $p, $cb, $bon) : [],
+            'actives'=>array_map(fn($o) => ['nom'=>$o['nom'], 'type'=>$o['type'], 'tours'=>$o['tours']], $cb['ombres'] ?? []),
             'etage'=>$r ? ['n'=>$r['stage'] + 1, 'total'=>count($r['stages']), 'raid'=>$r['nom']] : null,
             'groupe'=>$cb['type'] === 'graid' ? ['role'=>$cb['role'], 'raid'=>$cb['gnom']] : null];
 }
@@ -71,7 +137,7 @@ function etageSuivant(array &$cb, array &$log): void {
 
 function resoudre(array &$cb, array $p, string $act, float $ratio, int $ombres, array $bon, array &$log): array {
     $b = $cb['b']; $mod = $cb['mod'] ?? ''; $role = $cb['role'] ?? '';
-    $r = ['dB'=>0, 'dP'=>0, 'heal'=>0, 'crit'=>false, 'furie'=>false, 'fin'=>null]; $esq = 0.0;
+    $r = ['dB'=>0, 'dO'=>0, 'dP'=>0, 'heal'=>0, 'crit'=>false, 'furie'=>false, 'fin'=>null]; $esq = 0.0;
 
     if ($act === 'attaque' && $ratio > 0) {
         $d = (($p['str'] + $p['agility']) * 1.2 + $p['level'] * 3) * (1 + .03 * min(10, $ombres)) * $ratio;
@@ -88,7 +154,26 @@ function resoudre(array &$cb, array $p, string $act, float $ratio, int $ombres, 
         $log[] = "💚 Tu récupères {$r['heal']} PV.";
     } elseif ($act === 'esquive' && $ratio > 0) {
         $esq = $ratio; $log[] = '🧘 Tu te mets en garde (esquive à ' . round($ratio * 100) . ' %).';
+    } elseif ($act === 'invocation') {
+        $sid = $cb['summon'] ?? ''; unset($cb['summon']);
+        $bb = $sid !== '' ? bossParId($sid) : null;
+        if ($ratio >= .34 && $bb) {
+            $o = ombreDe($sid, $bb); $o['tours'] = max(1, (int)round(3 * min(1, $ratio)));
+            $act2 = $cb['ombres'] ?? [];
+            if (count($act2) >= 2) { usort($act2, fn($x, $y) => $x['tours'] <=> $y['tours']); array_shift($act2); }
+            $act2[] = $o; $cb['ombres'] = $act2; $cb['ombres_utilisees'][] = $sid;
+            $log[] = "👤 Invocation réussie : {$o['nom']} te rejoint pour {$o['tours']} tour(s) !";
+        } else $log[] = '👤 Invocation ratée : trop peu de squats.';
     }
+    if ($cb['bhp'] <= 0) { $r['fin'] = 'win'; return $r; }
+
+    // Les ombres alliées frappent
+    $defO = 0.0;
+    foreach ($cb['ombres'] ?? [] as $o) {
+        $defO += $o['def'];
+        if ($o['atk'] > 0) { $cb['bhp'] -= $o['atk']; $r['dO'] += $o['atk']; $log[] = "👤 {$o['nom']} frappe : -{$o['atk']} PV."; }
+    }
+    $r['dB'] += $r['dO'];
     if ($cb['bhp'] <= 0) { $r['fin'] = 'win'; return $r; }
 
     if ($mod === 'regen') {
@@ -99,13 +184,14 @@ function resoudre(array &$cb, array $p, string $act, float $ratio, int $ombres, 
     }
     $cp = max(1, $cb['next'] - intdiv((int)$p['endurance'], 4));
     if ($mod === 'cyclique' && $cb['tour'] % 3 === 0) { $cp = (int)round($cp * 2.5); $log[] = '💥 COUP MORTEL !'; }
-    $res = min(.5, $bon['res'] + ($role === 'tank' ? .2 : 0));
+    $res = min(.5, $bon['res'] + ($role === 'tank' ? .2 : 0) + $defO);
     $r['dP'] = (int)round($cp * (1 - $esq) * (1 - $res));
     $log[] = $r['dP'] <= 0 ? '✨ Esquive parfaite : aucun dégât !' : "💢 {$b['nom']} te frappe : -{$r['dP']} PV.";
     $cb['php'] -= $r['dP'];
     if ($mod === 'poison') {
         $po = max(1, (int)round($cb['pmax'] * .03)); $cb['php'] -= $po; $r['dP'] += $po; $log[] = "☠️ Le poison te ronge : -$po PV.";
     }
+    $cb['ombres'] = array_values(array_filter(array_map(function ($o) { $o['tours']--; return $o; }, $cb['ombres'] ?? []), fn($o) => $o['tours'] > 0));
     if ($cb['php'] <= 0) {
         if ($bon['second'] && !$cb['second']) { $cb['second'] = true; $cb['php'] = (int)round($cb['pmax'] * .3); $log[] = '📿 L’Amulette te relève à 30 % PV !'; }
         else $r['fin'] = 'lose';
@@ -120,9 +206,9 @@ function victoire(PDO $pdo, int $id, array $b, array $bon): array {
     $gold = (int)round((15 + 5 * $b['niveauRequis']) * (1 + $bon['or']));
     $up = appliquerXp($pdo, $id, $xp, $gold)['levelUps'];
     $pdo->prepare("UPDATE players SET str=str+1, endurance=endurance+1, agility=agility+1 WHERE id=?")->execute([$id]);
-    $n = $pdo->prepare("INSERT IGNORE INTO shadows(player_id,boss_id) VALUES(?,?)"); $n->execute([$id, $b['id']]);
+    $off = proposerOmbre($pdo, $id, $b['id']);
     ajouterEvenement($pdo, $id, 'boss');
-    return ['win'=>true, 'xp'=>$xp, 'gold'=>$gold, 'levelUps'=>$up, 'ombre'=>$n->rowCount() > 0, 'nom'=>$b['nom']];
+    return ['win'=>true, 'xp'=>$xp, 'gold'=>$gold, 'levelUps'=>$up, 'offre'=>$off, 'nom'=>$b['nom']];
 }
 function raidFrais(PDO $pdo, int $pid, string $rid): bool {     // récompenses complètes : 1 fois par semaine et par raid
     $d = $pdo->prepare("SELECT last_win FROM raid_done WHERE player_id=? AND raid_id=?"); $d->execute([$pid, $rid]);
@@ -142,9 +228,9 @@ function victoireRaid(PDO $pdo, int $id, array $cb, array $bon): array {
     if ($eclats) $pdo->prepare("UPDATE players SET eclats=eclats+? WHERE id=?")->execute([$eclats, $id]);
     $sig = 'raid_' . $rid; $obj = null;
     if (!isset(inventaire($pdo, $id)[$sig])) { donner($pdo, $id, $sig); $obj = ['nom'=>ITEMS[$sig]['nom'], 'ic'=>ITEMS[$sig]['ic'], 'r'=>ITEMS[$sig]['r']]; }
-    $n = $pdo->prepare("INSERT IGNORE INTO shadows(player_id,boss_id) VALUES(?,?)"); $n->execute([$id, $sig]);
+    $off = proposerOmbre($pdo, $id, $sig);
     ajouterEvenement($pdo, $id, 'raid_perso');
-    return ['win'=>true, 'raid'=>true, 'xp'=>$xp, 'gold'=>$gold, 'levelUps'=>$up, 'ombre'=>$n->rowCount() > 0, 'nom'=>$def[2],
+    return ['win'=>true, 'raid'=>true, 'xp'=>$xp, 'gold'=>$gold, 'levelUps'=>$up, 'offre'=>$off, 'nom'=>$def[2],
             'eclats'=>$eclats, 'objet'=>$obj, 'complet'=>$frais];
 }
 function defaite(PDO $pdo, int $id): array {
@@ -180,9 +266,9 @@ function distribuerGRaid(PDO $pdo, int $gid): void {
         if ($eclats) $pdo->prepare("UPDATE players SET eclats=eclats+? WHERE id=?")->execute([$eclats, $pid]);
         $texte = "🟣 Raid de guilde « {$def[1]} » vaincu ! +$xp XP, +$gold Or" . ($eclats ? ", +$eclats Éclats" : '') . ($i === 0 ? ' (MVP !)' : '');
         if ($r['dmg'] >= $part * .5 && !isset(inventaire($pdo, $pid)[$sig])) { donner($pdo, $pid, $sig); $texte .= ' · objet : ' . ITEMS[$sig]['nom']; }
-        $pdo->prepare("INSERT IGNORE INTO shadows(player_id,boss_id) VALUES(?,?)")->execute([$pid, $sig]);
+        if (proposerOmbre($pdo, $pid, $sig)) $texte .= ' · une ombre peut être extraite (ouvre Combat).';
         ajouterEvenement($pdo, $pid, 'raid_guilde');
-        notifLien($pdo, $pid, $texte, 'equip.html');
+        notifLien($pdo, $pid, $texte, 'combat.html');
     }
 }
 function expirerGRaids(PDO $pdo): void {
@@ -198,7 +284,7 @@ function expirerGRaids(PDO $pdo): void {
 }
 function tourGraid(PDO $pdo, int $id, array $p, array &$cb, string $act, float $ratio, int $om, array $bon, array &$log): array {
     $gid = (int)$cb['gid'];
-    if (!syncGraid($pdo, $cb)) { $log[] = '⌛ Ce raid est terminé.'; return ['dB'=>0, 'dP'=>0, 'heal'=>0, 'crit'=>false, 'furie'=>false, 'fin'=>'abandon']; }
+    if (!syncGraid($pdo, $cb)) { $log[] = '⌛ Ce raid est terminé.'; return ['dB'=>0, 'dO'=>0, 'dP'=>0, 'heal'=>0, 'crit'=>false, 'furie'=>false, 'fin'=>'abandon']; }
     $c = $pdo->prepare("SELECT COUNT(DISTINCT role) FROM guild_raid_members WHERE graid_id=?"); $c->execute([$gid]);
     $cb['groupe_bonus'] = (int)$c->fetchColumn() >= 3;
     $res = resoudre($cb, $p, $act, $ratio, $om, $bon, $log);
@@ -233,7 +319,7 @@ function reponse(PDO $pdo, int $id, array $cb, array $log, array $res, float $ra
     elseif ($res['fin'] === 'ko') $fin = ['win'=>false, 'ko'=>true];
     elseif ($res['fin'] === 'abandon') $fin = ['win'=>false, 'abandon'=>true];
 
-    $out = ['ok'=>true, 'ratio'=>$ratio, 'log'=>$log, 'res'=>$res, 'fin'=>$fin] + payload($p, $cb, $bon, $inv);
+    $out = ['ok'=>true, 'ratio'=>$ratio, 'log'=>$log, 'res'=>$res, 'fin'=>$fin] + payload($pdo, $p, $cb, $bon, $inv);
     if ($fin) effacerCb($pdo, $id); else sauverCb($pdo, $id, $cb);
     rep($out);
 }
