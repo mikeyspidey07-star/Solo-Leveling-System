@@ -1,4 +1,5 @@
 <?php
+
 require 'config.php';
 require 'items.php';
 header('Content-Type: application/json; charset=utf-8');
@@ -37,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($a === 'acheter') {
         $it = $_POST['id'] ?? '';
         if (!isset(ITEMS[$it])) $etat(false, 'Objet inconnu.');
-        $max = $stock[$it] ?? ((!empty(ITEMS[$it]['marchand']) && $mar['actif']) ? 1 : 0);
+        $max = $stock[$it] ?? (($it === 'relique' && $mar['actif']) ? 1 : 0);
         if ($max < 1) $etat(false, "Cet objet n'est pas en vente.");
         $q = $pdo->prepare("SELECT qty FROM achats_jour WHERE player_id=? AND item=? AND jour=?"); $q->execute([$id, $it, $j]);
         if ((int)$q->fetchColumn() >= $max) $etat(false, "Rupture de stock pour aujourd’hui.");
