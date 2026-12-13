@@ -25,12 +25,16 @@ $B = tousBosses();
 $cb = chargerCb($pdo, $id);
 $ferme = "Portes fermées : aujourd'hui est un jour d'entraînement. Elles s'ouvrent mardi, vendredi et dimanche.";
 
+// ---- Extraction d'ombre : possible tous les jours ----
+if (($_GET['v'] ?? '') === 'offre') rep(['offre' => offreEnCours($pdo, $id)]);
+if (($_POST['action'] ?? '') === 'extraire') rep(repondreOffre($pdo, $id, ($_POST['oui'] ?? '0') === '1'));
+
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if (($_GET['v'] ?? '') === 'combat') {
         if (!estJourRepos()) rep(['error' => $ferme], 403);
         if (!$cb) rep(['error' => 'Aucun combat en cours.'], 404);
         if ($cb['type'] === 'graid' && !syncGraid($pdo, $cb)) { effacerCb($pdo, $id); rep(['error' => 'Ce raid est terminé.'], 404); }
-        rep(payload($p, $cb, $bon, $inv));
+        rep(payload($pdo, $p, $cb, $bon, $inv));
     }
     $t = palierDe((int)$p['level']);
     $pal = !empty($_GET['palier']) ? max(1, min($t, (int)$_GET['palier'])) : $t;
@@ -67,11 +71,21 @@ switch ($_POST['action'] ?? '') {
         if (!$cb) rep(['error' => 'Aucun combat en cours.'], 404);
         if ($cb['type'] === 'graid' && !syncGraid($pdo, $cb)) { effacerCb($pdo, $id); rep(['error' => 'Ce raid est terminé.'], 404); }
         $a = $_POST['act'] ?? '';
-        if (!isset(BASE[$a])) rep(['error' => 'Action inconnue.'], 400);
+        $table = actionsPour($cb['type']);
+        if (!isset($table[$a])) rep(['error' => 'Action inconnue.'], 400);
         if (repsJour($p) >= REPS_MAX_JOUR)
             rep(['error' => "Fatigue : plafond de " . REPS_MAX_JOUR . " reps atteint aujourd'hui. Ton combat est sauvegardé, reprends-le un prochain jour de repos."], 403);
-        $n = besoin($a, $p, $cb['b'], $bon);
-        $cb['pending'] = ['act'=>$a, 'exo'=>$n['exo'], 'n'=>$n['n'], 't'=>ms()];
+        $sid = ''; $ser = 1;
+        if ($a === 'invocation') {
+            $sid = (string)($_POST['ombre'] ?? '');
+            $o = $pdo->prepare("SELECT COUNT(*) FROM shadows WHERE player_id=? AND boss_id=?"); $o->execute([$id, $sid]);
+            $bb = bossParId($sid);
+            if (!$bb || !$o->fetchColumn()) rep(['error' => "Tu ne possèdes pas cette ombre."], 400);
+            if (in_array($sid, $cb['ombres_utilisees'] ?? [], true)) rep(['error' => 'Cette ombre a déjà été invoquée dans ce raid.'], 400);
+            $ser = serieOmbre($sid, $bb);
+        }
+        $n = besoin($a, $p, $cb['b'], $bon, $table, $ser);
+        $cb['pending'] = ['act'=>$a, 'exo'=>$n['exo'], 'n'=>$n['n'], 't'=>ms(), 'ombre'=>$sid];
         sauverCb($pdo, $id, $cb);
         rep(['ok' => true, 'besoin' => $n]);
 
@@ -88,6 +102,7 @@ switch ($_POST['action'] ?? '') {
             $c = $pd['exo'] === 'gainage' ? (int)ceil($reps / 2) : $reps; $today = date('Y-m-d');
             $pdo->prepare("UPDATE players SET reps_jour=IF(reps_date=?,reps_jour,0)+?, reps_date=? WHERE id=?")->execute([$today, $c, $today, $id]);
         }
+        if ($pd['act'] === 'invocation') $cb['summon'] = $pd['ombre'];
         $om = (int)$pdo->query("SELECT COUNT(*) FROM shadows WHERE player_id=$id")->fetchColumn();
         $res = $cb['type'] === 'graid' ? tourGraid($pdo, $id, $p, $cb, $pd['act'], $ratio, $om, $bon, $log)
                                        : resoudre($cb, $p, $pd['act'], $ratio, $om, $bon, $log);
