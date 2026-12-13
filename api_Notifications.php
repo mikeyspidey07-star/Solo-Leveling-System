@@ -20,13 +20,31 @@ $liste = $s->fetchAll();
 $nonLues = 0;
 foreach ($liste as $n) if (!$n['lu']) $nonLues++;
 
-// Rappels du jour (remplacent les messages automatiques du bot)
+$rappels = []; $urgent = 0;
+
+// messages privés non lus
+$m = $pdo->prepare("SELECT p.name, COUNT(*) AS n FROM messages m JOIN players p ON p.id=m.from_id
+                    WHERE m.kind='prive' AND m.to_id=? AND m.lu=0 GROUP BY p.id, p.name ORDER BY MAX(m.id) DESC");
+$m->execute([$id]);
+$msgs = $m->fetchAll();
+if ($msgs) {
+    $nb = array_sum(array_column($msgs, 'n'));
+    $rappels[] = ['texte' => "✉️ $nb message(s) non lu(s) de " . implode(', ', array_column($msgs, 'name')) . '.',
+                  'lien'  => 'messages.html?avec=' . rawurlencode($msgs[0]['name'])];
+    $urgent += count($msgs);
+}
+// chat de guilde non lu
+$q = $pdo->prepare("SELECT COUNT(*) FROM messages m JOIN guild_members gm ON gm.guild_id=m.guild_id AND gm.player_id=?
+                    WHERE m.kind='guilde' AND m.from_id<>? AND m.id > COALESCE((SELECT last_id FROM guild_reads WHERE player_id=?),0)");
+$q->execute([$id, $id, $id]);
+if ((int)$q->fetchColumn() > 0) { $rappels[] = ['texte' => "🏰 Nouveaux messages dans le chat de ta guilde.", 'lien' => 'messages.html']; $urgent++; }
+
+// rappels du jour
 $p = $pdo->prepare("SELECT last_quest, dungeon_keys FROM players WHERE id=?");
 $p->execute([$id]);
 $j = $p->fetch();
-$rappels = []; $urgent = 0;
 if (estJourEntrainement()) {
-    if ($j['last_quest'] !== date('Y-m-d')) { $rappels[] = ['texte' => "⚠️ Ta quête du jour n'est pas validée.", 'lien' => 'quests.html']; $urgent = 1; }
+    if ($j['last_quest'] !== date('Y-m-d')) { $rappels[] = ['texte' => "⚠️ Ta quête du jour n'est pas validée.", 'lien' => 'quests.html']; $urgent++; }
 } else {
     $rappels[] = ['texte' => "🚪 Jour de repos : les portes sont ouvertes. 🔑 {$j['dungeon_keys']} clé(s).", 'lien' => 'portes.html'];
 }
