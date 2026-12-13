@@ -28,6 +28,8 @@ if (!$joueur) { session_destroy(); header('Location: index.php'); exit; }
         .sys-btn:hover { background: linear-gradient(135deg, #2563eb, #60a5fa); box-shadow: 0 0 25px rgba(96, 165, 250, 0.9); }
         .motivation-btn { background: linear-gradient(135deg, #7c3aed, #a855f7) !important; box-shadow: 0 0 15px rgba(168, 85, 247, 0.5) !important; }
         .motivation-btn:hover { background: linear-gradient(135deg, #8b5cf6, #c084fc) !important; box-shadow: 0 0 25px rgba(192, 132, 252, 0.9) !important; }
+        .logout-btn { background: linear-gradient(135deg, #b91c1c, #ef4444) !important; box-shadow: none !important; }
+        .badge { background: #facc15; color: #000; border-radius: 10px; padding: 1px 8px; font-size: 0.8rem; margin-left: 6px; }
     </style>
 </head>
 <body>
@@ -44,9 +46,9 @@ if (!$joueur) { session_destroy(); header('Location: index.php'); exit; }
 
         <div class="button-group">
             <button class="sys-btn" onclick="window.location.href='menu.html'">[ INITIALISER LA CONNEXION (MENU) ]</button>
+            <button class="sys-btn" onclick="window.location.href='notifications.html'">[ NOTIFICATIONS ]<span id="badge" class="badge" style="display:none"></span></button>
             <button class="sys-btn motivation-btn" onclick="window.location.href='motivation.php'">[ ORDRES DU MONARQUE (MOTIVATION) ]</button>
-            <button class="sys-btn" onclick="lierTelegram()">[ LIER MON TELEGRAM ]</button>
-            <button class="sys-btn" style="background:linear-gradient(135deg,#b91c1c,#ef4444)" onclick="window.location.href='logout.php'">[ SE DÉCONNECTER ]</button>
+            <button class="sys-btn logout-btn" onclick="window.location.href='logout.php'">[ SE DÉCONNECTER ]</button>
         </div>
     </div>
 
@@ -54,11 +56,10 @@ if (!$joueur) { session_destroy(); header('Location: index.php'); exit; }
         const options = { weekday: 'long', day: 'numeric', month: 'long' };
         const aujourdHui = new Date().toLocaleDateString('fr-FR', options).toUpperCase();
         document.getElementById("current-date-display").textContent = `[ DATE : ${aujourdHui} ]`;
-        function lierTelegram() {
-        fetch('api_TelegramLink.php')
-        .then(r => r.json())
-        .then(d => window.open(d.link, '_blank'));
-}
+
+        fetch('api_Notifications.php').then(r => r.json()).then(d => {
+            if (d && d.badge > 0) { const b = document.getElementById('badge'); b.textContent = d.badge; b.style.display = 'inline'; }
+        }).catch(() => {});
     </script>
 </body>
 </html>
