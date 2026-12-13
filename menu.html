@@ -14,6 +14,7 @@
             justify-content: center;
             align-items: center;
             min-height: 100vh;
+            padding: 15px;
         }
         .system-container {
             width: 100%;
@@ -47,6 +48,7 @@
             background: linear-gradient(135deg, #2563eb, #60a5fa);
             box-shadow: 0 0 25px rgba(96, 165, 250, 0.8);
         }
+        .red { background: linear-gradient(135deg, #b91c1c, #ef4444) !important; box-shadow: none !important; }
         .back-btn {
             background: linear-gradient(135deg, #374151, #4b5563) !important;
             box-shadow: none !important;
@@ -54,6 +56,7 @@
             margin-top: 10px;
         }
         .back-btn:hover { background: linear-gradient(135deg, #4b5563, #6b7280) !important; }
+        .badge { background: #facc15; color: #000; border-radius: 10px; padding: 1px 8px; font-size: 0.8rem; margin-left: 6px; }
     </style>
 </head>
 <body>
@@ -63,22 +66,28 @@
             <h1>Sélectionnez une option</h1>
         </div>
 
-<div class="button-group">
-    <button class="sys-btn" onclick="openPage('stats.html')">1. Statuts & Attributs</button>
-    <button class="sys-btn" onclick="openPage('quests.html')">2. Quêtes Quotidiennes</button>
-    <button class="sys-btn" onclick="openPage('portes.html')">3. Portes & Raids</button>
-    <button class="sys-btn" onclick="openPage('equip.html')">4. Équipement & Inventaire</button>
-    <button class="sys-btn" onclick="openPage('shop.html')">5. Boutique du Système</button>
-    <button class="sys-btn" onclick="openPage('evolution.html')">6. Évolution & Statistiques</button>
-    <button class="sys-btn" onclick="openPage('defis.html')">7. Défis & Duels</button>
-    <button class="sys-btn" onclick="openPage('guilde.html')">8. Guildes</button>
-    <button class="sys-btn" onclick="openPage('classement.html')">9. Classement des Chasseurs</button>
-    <button class="sys-btn back-btn" onclick="openPage('acceuil.php')"><- Retour à l'accueil</button>
-</div>
+        <div class="button-group">
+            <button class="sys-btn" onclick="openPage('quests.html')">1. Quêtes Quotidiennes</button>
+            <button class="sys-btn" onclick="openPage('portes.html')">2. Portes & Raids</button>
+            <button class="sys-btn" onclick="openPage('stats.html')">3. Statuts & Attributs</button>
+            <button class="sys-btn" onclick="openPage('equip.html')">4. Équipement & Inventaire</button>
+            <button class="sys-btn" onclick="openPage('shop.html')">5. Boutique du Système</button>
+            <button class="sys-btn" onclick="openPage('evolution.html')">6. Évolution & Statistiques</button>
+            <button class="sys-btn" onclick="openPage('defis.html')">7. Défis & Duels</button>
+            <button class="sys-btn" onclick="openPage('guilde.html')">8. Guildes</button>
+            <button class="sys-btn" onclick="openPage('classement.html')">9. Classement des Chasseurs</button>
+            <button class="sys-btn" onclick="openPage('notifications.html')">10. 🔔 Notifications<span id="badge" class="badge" style="display:none"></span></button>
+            <button class="sys-btn" onclick="openPage('messages.html')">11. ✉️ Messagerie</button>
+            <button class="sys-btn red" onclick="openPage('logout.php')">12. Se déconnecter</button>
+            <button class="sys-btn back-btn" onclick="openPage('acceuil.php')"><- Retour à l'accueil</button>
+        </div>
     </div>
 
     <script>
         function openPage(pageName) { window.location.href = pageName; }
+        fetch('api_Notifications.php').then(r => r.json()).then(d => {
+            if (d && d.badge > 0) { const b = document.getElementById('badge'); b.textContent = d.badge; b.style.display = 'inline'; }
+        }).catch(() => {});
     </script>
 </body>
 </html>
