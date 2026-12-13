@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Messagerie</title><link rel="stylesheet" href="theme.css">
+<style>
+.tabs{display:flex;gap:6px;margin:10px 0}.tab{flex:1;background:#1e3a8a;color:#fff;border:0;padding:9px;border-radius:6px;font:inherit;font-weight:bold;cursor:pointer}
+.tab.on{background:#3b82f6;box-shadow:0 0 12px #3b82f6}
+#chat{height:300px;overflow:auto;background:#020617;border:1px solid #1e40af;border-radius:8px;padding:8px;text-align:left;margin:8px 0}
+.m{margin-bottom:8px;font-size:.85rem;word-break:break-word}.m b{color:#60a5fa}.m.moi b{color:#fbbf24}.m small{color:#64748b}
+.conv{display:inline-block;margin:2px}.sm{color:#94a3b8;font-size:.75rem}
+.send{display:flex;gap:6px}.send input{margin:0;flex:1}.send .btn{margin:0}
+</style></head>
+<body><div class="box">
+  <p class="alert">[MESSAGERIE DES CHASSEURS]</p><h1>✉️ Messagerie</h1>
+  <div class="tabs"><button class="tab on" data-m="guilde">🏰 Guilde</button><button class="tab" data-m="prive">💬 Privé</button></div>
+  <div id="prive" style="display:none">
+    <input id="avec" placeholder="Nom du chasseur">
+    <button class="btn" onclick="ouvrir($('avec').value)">Ouvrir la conversation</button>
+    <div id="convs" class="sm"></div>
+  </div>
+  <p class="sm" id="titre"></p>
+  <div id="chat">Chargement...</div>
+  <div class="send"><input id="txt" maxlength="300" placeholder="Ton message (300 caractères max)"><button class="btn" id="env">Envoyer</button></div>
+  <p class="sm" id="info"></p>
+  <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let mode = 'guilde', avec = '';
+const url = () => 'api_Messages.php?mode=' + mode + '&avec=' + encodeURIComponent(avec);
+
+function charger() {
+  fetch(url()).then(r => { if (r.status === 401) { location.href = 'index.php'; throw 0; } return r.json(); }).then(d => {
+    const bas = $('chat').scrollHeight - $('chat').scrollTop - $('chat').clientHeight < 40;
+    if (mode === 'guilde') {
+      $('titre').textContent = d.guilde ? 'Chat de ' + d.guilde : '';
+      if (!d.guilde) { $('chat').innerHTML = 'Tu n’as pas de guilde : rejoins-en une (niveau 10) pour discuter ici.'; return; }
+    } else {
+      $('convs').innerHTML = d.convs.length ? 'Récents : ' + d.convs.map(n => `<button class="btn back conv" onclick="ouvrir('${esc(n).replace(/'/g, '')}')">${esc(n)}</button>`).join('') : '';
+      $('titre').textContent = d.avec ? 'Conversation avec ' + d.avec : 'Choisis un chasseur.';
+    }
+    $('chat').innerHTML = d.messages.length ? d.messages.map(m =>
+      `<div class="m ${m.moi == 1 ? 'moi' : ''}"><b>${esc(m.name)}</b> <small>${esc(m.created_at.slice(5, 16))}</small><br>${esc(m.texte)}</div>`).join('') : 'Aucun message pour le moment.';
+    if (bas) $('chat').scrollTop = $('chat').scrollHeight;
+  }).catch(e => { if (e !== 0) $('chat').textContent = 'Erreur serveur.'; });
+}
+function ouvrir(nom) { avec = nom.trim(); $('chat').scrollTop = 1e9; charger(); }
+function envoyer() {
+  const t = $('txt').value.trim(); if (!t) return;
+  fetch('api_Messages.php', { method: 'POST', body: new URLSearchParams({ mode, avec, texte: t }) })
+    .then(r => r.json()).then(r => {
+      $('info').textContent = r.ok ? '' : r.msg;
+      if (r.ok) { $('txt').value = ''; charger(); setTimeout(() => $('chat').scrollTop = $('chat').scrollHeight, 200); }
+    });
+}
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('on')); t.classList.add('on');
+  mode = t.dataset.m; $('prive').style.display = mode === 'prive' ? 'block' : 'none'; $('chat').textContent = 'Chargement...'; charger();
+});
+$('env').onclick = envoyer;
+$('txt').addEventListener('keydown', e => { if (e.key === 'Enter') envoyer(); });
+charger();
+setInterval(() => { if (!document.hidden) charger(); }, 6000);   // rafraîchissement automatique
+</script></body></html>
