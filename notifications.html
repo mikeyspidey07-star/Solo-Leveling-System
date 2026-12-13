@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notifications</title><link rel="stylesheet" href="theme.css">
+<style>.sm{color:#94a3b8;font-size:.75rem}h1.s{margin-top:14px;font-size:1.05rem}.new{border-color:#facc15}</style></head>
+<body><div class="box">
+  <p class="alert">[NOTIFICATIONS DU SYSTÈME]</p><h1>🔔 Notifications</h1>
+  <h1 class="s">Aujourd'hui</h1><div id="rap">Chargement...</div>
+  <h1 class="s">Historique</h1><div id="liste"></div>
+  <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lien = l => l ? `<a class="btn" href="${l}">Ouvrir</a>` : '';
+fetch('api_Notifications.php').then(r => { if (r.status === 401) { location.href = 'index.php'; return; } return r.json(); }).then(d => {
+  if (!d) return;
+  $('rap').innerHTML = d.rappels.length ? d.rappels.map(r => `<div class="row"><span>${esc(r.texte)}</span>${lien(r.lien)}</div>`).join('') : 'Rien à signaler.';
+  $('liste').innerHTML = d.liste.length ? d.liste.map(n =>
+    `<div class="row ${n.lu == 0 ? 'new' : ''}"><span>${esc(n.texte)}<br><span class="sm">${esc(n.created_at.slice(5, 16))}</span></span>${lien(n.lien)}</div>`).join('') : 'Aucune notification.';
+  if (d.non_lues > 0) fetch('api_Notifications.php', { method: 'POST', body: new URLSearchParams({ action: 'lire' }) });
+});
+</script></body></html>
