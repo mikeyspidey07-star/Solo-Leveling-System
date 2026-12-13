@@ -28,11 +28,17 @@
       <div class="sm" id="etage"></div><div class="hp"><i id="bhp"></i></div><span id="bt" class="sm"></span></div>
   </div>
   <div class="log" id="note" style="display:none"></div>
+  <div class="log" id="actives" style="display:none"></div>
   <div class="log" id="next">...</div>
   <div class="vid" id="vidbox" style="display:none"><video id="video" playsinline muted></video><canvas id="canvas"></canvas></div>
   <div class="big" id="prog" style="display:none"></div>
   <div class="log" id="log">Choisis ton action : chaque action demande de vrais exercices.</div>
   <button class="btn no wide" id="stop" style="display:none">Terminer la série maintenant</button>
+  <div class="card" id="invoc" style="display:none;margin-bottom:8px">
+    <b>👤 Invocation</b><br><span class="sm">Choisis l’ombre : plus elle est puissante, plus il faut de séries de squats.</span>
+    <select id="selOmbre"></select><div class="sm" id="infoOmbre"></div>
+    <button class="btn wide" id="goInvoc">Invoquer</button>
+  </div>
   <div class="acts">
     <button class="btn" id="a1"></button><button class="btn" id="a2"></button>
     <button class="btn" id="a3"></button><button class="btn" id="a4"></button>
@@ -42,8 +48,12 @@
   <button class="btn back wide" onclick="location.href='portes.html'">Retour aux Portes & Raids</button>
 </div>
 <div id="ov"><div id="sh"></div><h2 id="oh"></h2><p id="op" style="margin:14px 0"></p>
-  <button class="btn" onclick="location.href='portes.html'">Retour aux Portes & Raids</button></div>
+  <div id="ext" style="display:none"><button class="btn" id="oui">👤 Extraire l’ombre</button> <button class="btn back" id="non">Laisser</button></div>
+  <button class="btn" onclick="location.href='portes.html'" style="margin-top:10px">Retour aux Portes & Raids</button></div>
 
+<script type="module">
+import {PoseLandmarker,FilesetResolver,DrawingUtils} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm/../vision_bundle.mjs";
+</script>
 <script type="module">
 import {PoseLandmarker,FilesetResolver,DrawingUtils} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const $ = id => document.getElementById(id);
@@ -58,6 +68,7 @@ const say = (m, t = '') => { if (m === lastMsg) return; lastMsg = m; $('log').te
 const add = m => { lastMsg = ''; $('log').innerHTML = m + '<br>' + ($('log').dataset.h || ''); $('log').dataset.h = $('log').innerHTML; $('log').className = 'log'; };
 const fl = (el, t, c) => { const s = document.createElement('span'); s.className = 'fl'; s.textContent = t; s.style.color = c; el.appendChild(s); setTimeout(() => s.remove(), 1000); };
 const setBtns = on => ['a1', 'a2', 'a3', 'a4', 'fuite'].forEach(i => $(i).disabled = !on);
+const TYPE = { attaque: '⚔️ assaut', garde: '🛡️ bouclier', mixte: '⚖️ mixte' };
 
 // ---------- Détection de pose ----------
 const pt = l => ({ x: l.x * video.videoWidth, y: l.y * video.videoHeight });
@@ -132,7 +143,7 @@ async function camera() {
 // ---------- Interface ----------
 const ROLES = { tank: '🛡️ Tank', assaillant: '⚔️ Assaillant', eclaireur: '🏹 Éclaireur' };
 function draw() {
-  const e = D.etat, n = D.besoins, f = b => b.red ? ` (−${b.red} % : ${b.base}→${b.n})` : '';
+  const e = D.etat, n = D.besoins, raid = D.mode === 'raid', f = b => b.red ? ` (−${b.red} % : ${b.base}→${b.n})` : '';
   $('pn').textContent = `🛡️ ${D.joueur.name} (Niv. ${D.joueur.level})`;
   $('php').style.width = Math.max(0, e.php / e.pmax * 100) + '%'; $('pt').textContent = `${Math.max(0, e.php)} / ${e.pmax} PV`;
   $('bhp').style.width = Math.max(0, e.bhp / e.bmax * 100) + '%'; $('bt').textContent = `${e.bhp} / ${e.bmax} PV`;
@@ -140,18 +151,38 @@ function draw() {
   if (D.boss.image !== curImg) { curImg = D.boss.image; $('img').style.display = ''; $('img').src = curImg; }
   $('etage').textContent = D.etage ? `Étage ${D.etage.n}/${D.etage.total} · ${D.etage.raid}` : (D.groupe ? `🟣 ${D.groupe.raid} · ton rôle : ${ROLES[D.groupe.role]}` : '');
   $('note').style.display = D.note ? 'block' : 'none'; $('note').textContent = D.note ? '⚠️ ' + D.note : '';
-  $('next').textContent = `⚠️ ${D.boss.nom} prépare un coup d’environ ${Math.max(1, e.next - Math.floor(D.joueur.endurance / 4))} PV. Esquive-le au gainage !`;
+  $('actives').style.display = D.actives.length ? 'block' : 'none';
+  $('actives').innerHTML = D.actives.map(o => `👤 <b>${esc(o.nom)}</b> (${TYPE[o.type]}) : encore ${o.tours} tour(s)`).join('<br>');
+  const coup = Math.max(1, e.next - Math.floor(D.joueur.endurance / 4));
+  $('next').textContent = `⚠️ ${D.boss.nom} prépare un coup d’environ ${coup} PV. ` + (raid ? 'Soigne-toi ou invoque une ombre-bouclier.' : 'Esquive-le au gainage !');
   $('a1').textContent = `💪 Attaque : ${n.attaque.n} pompes${f(n.attaque)}`;
-  $('a2').textContent = `🧘 Esquive : gainage ${n.esquive.n} s${f(n.esquive)}`;
-  $('a3').textContent = `🦵 Soin : ${n.soin.n} squats${f(n.soin)}`;
+  if (raid) {
+    $('a2').textContent = `💚 Soin : gainage ${n.soin.n} s${f(n.soin)}`;
+    $('a3').textContent = '👤 Invocation (squats)';
+  } else {
+    $('a2').textContent = `🧘 Esquive : gainage ${n.esquive.n} s${f(n.esquive)}`;
+    $('a3').textContent = `🦵 Soin : ${n.soin.n} squats${f(n.soin)}`;
+  }
   $('a4').textContent = `🧪 Potion (${D.potions})`; $('a4').disabled = busy || D.potions < 1;
   $('cap').textContent = `Fatigue du jour : ${D.reps.jour} / ${D.reps.max} reps`;
+  if (!raid) $('invoc').style.display = 'none';
 }
-async function lancer(act) {
-  if (busy) return; busy = true; setBtns(false);
+function majOmbres() {
+  const l = D.ombres || [];
+  $('selOmbre').innerHTML = l.length ? l.map(o => `<option value="${esc(o.id)}" ${o.utilisee ? 'disabled' : ''}>${esc(o.nom)} · palier ${o.palier} · ${TYPE[o.type]} · ${o.series} série(s) = ${o.n} squats${o.utilisee ? ' · déjà invoquée' : ''}</option>`).join('')
+                         : '<option value="">Aucune ombre : extrais celle d’un boss vaincu</option>';
+  majInfo();
+}
+function majInfo() {
+  const o = (D.ombres || []).find(x => x.id === $('selOmbre').value);
+  $('infoOmbre').textContent = o ? `${o.atk} dégâts par tour pendant 3 tours${o.def ? ' · absorbe ' + o.def + ' % des dégâts du boss' : ''}.` : '';
+  $('goInvoc').disabled = !o || o.utilisee || busy;
+}
+async function lancer(act, ombre = '') {
+  if (busy) return; busy = true; setBtns(false); $('invoc').style.display = 'none';
   try { await camera(); } catch (e) { say('Erreur caméra : ' + e.message, 'bad'); busy = false; setBtns(true); draw(); return; }
   let n = 3; await new Promise(r => { const t = setInterval(() => { if (n > 0) say('Prépare-toi... ' + n--); else { clearInterval(t); r(); } }, 1000); });
-  const r = await api({ action: 'choose', act });
+  const r = await api({ action: 'choose', act, ombre });
   if (r.error) { say(r.error, 'bad'); busy = false; setBtns(true); draw(); return; }
   exo = r.besoin.exo; need = r.besoin.n; count = 0; hold = 0; resetRep(); lastNow = performance.now();
   $('prog').style.display = 'block'; $('stop').style.display = 'block'; prog(); active = true;
@@ -166,29 +197,42 @@ function afficher(r) {
   if (r.error) { say(r.error, 'bad'); busy = false; setBtns(true); draw(); return; }
   $('log').dataset.h = ''; r.log.forEach(add);
   const x = r.res || {};
-  if (x.dB) fl($('bc'), (x.crit ? '💥' : '') + '-' + x.dB, x.crit ? '#f87171' : '#fff');
+  const dj = (x.dB || 0) - (x.dO || 0);
+  if (dj) fl($('bc'), (x.crit ? '💥' : '') + '-' + dj, x.crit ? '#f87171' : '#fff');
+  if (x.dO) setTimeout(() => fl($('bc'), '👤-' + x.dO, '#c084fc'), 250);
   if (x.dP) fl($('pc'), '-' + x.dP, '#f87171');
   if (x.heal) fl($('pc'), '+' + x.heal, '#34d399');
   if (x.dP || x.furie) { document.body.classList.add('shk'); setTimeout(() => document.body.classList.remove('shk'), 500); }
-  D = { ...D, joueur: r.joueur, boss: r.boss, etat: r.etat, besoins: r.besoins, potions: r.potions, reps: r.reps, note: r.note, etage: r.etage, groupe: r.groupe };
+  D = { ...D, joueur: r.joueur, boss: r.boss, etat: r.etat, besoins: r.besoins, potions: r.potions, reps: r.reps, note: r.note,
+        etage: r.etage, groupe: r.groupe, mode: r.mode, ombres: r.ombres, actives: r.actives };
   $('prog').style.display = 'none';
   if (r.fin) { draw(); fin(r.fin); return; }
-  busy = false; setBtns(true); draw();
+  busy = false; setBtns(true); draw(); majOmbres();
+}
+
+// ---------- Fin de combat et extraction d'ombre ----------
+function offreUI(nom) {
+  $('sh').innerHTML = `<div class="sil">👤</div><p class="sm" style="color:#c084fc">[ OMBRE DISPONIBLE : ${esc(nom)} ]</p>`;
+  $('ext').style.display = 'block';
+  const fini = msg => { $('ext').style.display = 'none'; $('op').innerHTML += '<br><br>' + esc(msg); };
+  $('oui').onclick = () => fetch('api_Combat.php', { method: 'POST', body: new URLSearchParams({ action: 'extraire', oui: 1 }) }).then(r => r.json()).then(r => fini(r.msg));
+  $('non').onclick = () => fetch('api_Combat.php', { method: 'POST', body: new URLSearchParams({ action: 'extraire', oui: 0 }) }).then(r => r.json()).then(r => fini(r.msg));
 }
 function fin(f) {
   setTimeout(() => {
-    $('ov').style.display = 'flex'; $('sh').innerHTML = '';
+    $('ov').style.display = 'flex'; $('sh').innerHTML = ''; $('ext').style.display = 'none';
     if (f.win) {
       $('ov').className = 'win'; $('oh').textContent = f.graid ? 'VICTOIRE !' : 'ARISE';
-      if (f.ombre) $('sh').innerHTML = `<div class="sil">👤</div><p class="sm" style="color:#c084fc">[ OMBRE EXTRAITE : ${esc(f.nom)} ]</p>`;
       let t = f.graid ? `Le boss de guilde « ${esc(f.nom)} » est vaincu ! Tes récompenses sont dans 🔔 Notifications.`
-        : `+${f.xp} XP, +${f.gold} Or` + (f.levelUps ? ` · 👑 LEVEL UP ×${f.levelUps}` : '') + (f.ombre || f.graid ? '' : ' (ombre déjà possédée)');
+        : `+${f.xp} XP, +${f.gold} Or` + (f.levelUps ? ` · 👑 LEVEL UP ×${f.levelUps}` : '');
       if (f.raid) {
         if (!f.complet) t += ' (récompenses réduites : raid déjà terminé cette semaine)';
         if (f.eclats) t += ` · 🔷 +${f.eclats} Éclats`;
         if (f.objet) t += `<br>🎁 Nouvel objet : ${f.objet.ic} <b>${esc(f.objet.nom)}</b>`;
       }
+      if (f.offre) t += '<br>Tu peux extraire l’ombre de ce boss, ou la laisser.';
       $('op').innerHTML = t;
+      if (f.offre) offreUI(f.nom);
     } else {
       $('ov').className = 'lose';
       if (f.ko) { $('oh').textContent = 'K.O.'; $('op').textContent = 'Tu es à terre. Reviens un prochain jour de repos : tu reprendras sans nouvelle clé.'; }
@@ -197,13 +241,33 @@ function fin(f) {
     }
   }, 900);
 }
-$('a1').onclick = () => lancer('attaque'); $('a2').onclick = () => lancer('esquive'); $('a3').onclick = () => lancer('soin');
+
+$('a1').onclick = () => lancer('attaque');
+$('a2').onclick = () => lancer(D.mode === 'raid' ? 'soin' : 'esquive');
+$('a3').onclick = () => {
+  if (D.mode !== 'raid') { lancer('soin'); return; }
+  majOmbres(); $('invoc').style.display = $('invoc').style.display === 'none' ? 'block' : 'none';
+};
+$('selOmbre').onchange = majInfo;
+$('goInvoc').onclick = () => lancer('invocation', $('selOmbre').value);
 $('a4').onclick = () => { if (busy) return; busy = true; setBtns(false); api({ action: 'potion' }).then(afficher); };
 $('stop').onclick = finir;
 $('fuite').onclick = () => { if (confirm('Abandonner ? La clé est perdue.')) api({ action: 'fuite' }).then(() => location.href = 'portes.html'); };
 
-api().then(d => {
-  if (d.error) { alert(d.error); location.href = 'portes.html'; return; }
-  D = d; draw();
-});
+// ---------- Démarrage : d'abord une éventuelle ombre à extraire ----------
+function demarrer() {
+  api().then(d => {
+    if (d.error) { alert(d.error); location.href = 'portes.html'; return; }
+    D = d; draw(); majOmbres();
+  });
+}
+fetch('api_Combat.php?v=offre').then(r => { if (r.status === 401) { location.href = 'index.php'; throw 0; } return r.json(); }).then(o => {
+  if (o.offre) {
+    $('ov').className = 'win'; $('ov').style.display = 'flex'; $('oh').textContent = 'ARISE ?';
+    $('op').textContent = `Tu peux extraire l’ombre de ${o.offre.nom}, ou la laisser.`;
+    offreUI(o.offre.nom);
+    $('oui').onclick = () => fetch('api_Combat.php', { method: 'POST', body: new URLSearchParams({ action: 'extraire', oui: 1 }) }).then(r => r.json()).then(r => { $('ext').style.display = 'none'; $('op').textContent = r.msg; setTimeout(() => { $('ov').style.display = 'none'; demarrer(); }, 1500); });
+    $('non').onclick = () => fetch('api_Combat.php', { method: 'POST', body: new URLSearchParams({ action: 'extraire', oui: 0 }) }).then(r => r.json()).then(r => { $('ext').style.display = 'none'; $('op').textContent = r.msg; setTimeout(() => { $('ov').style.display = 'none'; demarrer(); }, 1500); });
+  } else demarrer();
+}).catch(e => { if (e !== 0) demarrer(); });
 </script></body></html>
