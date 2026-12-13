@@ -1,6 +1,8 @@
 <?php
+require_once __DIR__ . '/raids.php';
+
 const SLOTS = ['arme'=>'Arme', 'armure'=>'Armure', 'bottes'=>'Bottes', 'accessoire'=>'Accessoire', 'relique'=>'Relique'];
-const ITEMS = [
+const ITEMS_BASE = [
  'potion'   => ['nom'=>'Potion de soin','ic'=>'🧪','r'=>'common','prix'=>40,'desc'=>'Soigne 40 % de tes PV sans faire de reps'],
  'cle'      => ['nom'=>'Clé de Donjon','ic'=>'🔑','r'=>'common','prix'=>50,'desc'=>'Ouvre une porte','cle'=>1],
  'cles3'    => ['nom'=>'Trousseau (3 clés)','ic'=>'🗝️','r'=>'rare','prix'=>130,'desc'=>'3 clés de donjon','cle'=>3],
@@ -16,6 +18,7 @@ const ITEMS = [
  'bourse'   => ['nom'=>'Bourse sans fond','ic'=>'💰','r'=>'rare','prix'=>150,'slot'=>'accessoire','desc'=>'+15 % d’Or','or'=>.15],
  'relique'  => ['nom'=>'Relique du Monarque','ic'=>'👑','r'=>'legend','prix'=>900,'slot'=>'relique','desc'=>'−30 % de reps partout (marchand uniquement)','red'=>['pompes'=>.30,'gainage'=>.30,'squats'=>.30],'marchand'=>true],
 ];
+define('ITEMS', ITEMS_BASE + itemsRaid());
 const PLANCHER = .5;   // réduction de reps : maximum 50 % au total
 
 function inventaire(PDO $pdo, int $pid): array {
@@ -30,7 +33,6 @@ function gain(PDO $pdo, int $pid, string $it): void {
     if (isset(ITEMS[$it]['cle'])) $pdo->prepare("UPDATE players SET dungeon_keys=dungeon_keys+? WHERE id=?")->execute([ITEMS[$it]['cle'], $pid]);
     else donner($pdo, $pid, $it);
 }
-// Objets équipés (les emplacements vides se remplissent avec le meilleur objet possédé, sauf si le joueur les a vidés)
 function equipes(PDO $pdo, int $pid): array {
     $inv = inventaire($pdo, $pid);
     $s = $pdo->prepare("SELECT slot, item FROM equipped WHERE player_id=?");
@@ -54,7 +56,6 @@ function equipes(PDO $pdo, int $pid): array {
     }
     return $eq;
 }
-// Bonus totaux, tous plafonnés
 function bonus(array $eq): array {
     $r = ['pompes'=>0, 'gainage'=>0, 'squats'=>0, 'xp'=>0, 'or'=>0, 'res'=>0, 'second'=>false];
     foreach ($eq as $id) {
@@ -67,7 +68,6 @@ function bonus(array $eq): array {
     $r['xp'] = min(.20, $r['xp']); $r['or'] = min(.25, $r['or']); $r['res'] = min(.30, $r['res']);
     return $r;
 }
-// Stock du jour : identique pour tous les joueurs, change chaque jour
 function stockDuJour(): array {
     $j = date('Y-m-d');
     $pool = ['gants','epee','armure','bottes','amulette','dague','ceinture','cotte','talisman','bourse'];
@@ -78,7 +78,6 @@ function stockDuJour(): array {
         $out[$id] = $id === 'cle' ? 10 : $q[ITEMS[$id]['r']];
     return $out;
 }
-// Fenêtre horaire aléatoire du jour (marchand mystérieux, offre éclair)
 function fenetre(string $cle, int $dureeMin): array {
     $debut = strtotime('today') + ((crc32($cle . date('Y-m-d')) & 0x7fffffff) % 1380) * 60;
     $fin = $debut + $dureeMin * 60; $n = time();
