@@ -4,24 +4,32 @@
 <style>
 .tabs{display:flex;gap:6px;margin:10px 0}.tab{flex:1;background:#1e3a8a;color:#fff;border:0;padding:9px;border-radius:6px;font:inherit;font-weight:bold;cursor:pointer}
 .tab.on{background:#3b82f6;box-shadow:0 0 12px #3b82f6}.sec{display:none}.sec.on{display:block}
-.sm{color:#94a3b8;font-size:.75rem}
+.sm{color:#94a3b8;font-size:.75rem}h1.s{margin-top:14px;font-size:1.05rem}
+.card{text-align:left;padding:10px;margin-bottom:8px;border:1px solid #1e40af;border-radius:8px;background:rgba(30,58,138,.2)}
+.hp{height:14px;background:#1e293b;border-radius:7px;overflow:hidden;margin:6px 0}.hp i{display:block;height:100%;background:linear-gradient(90deg,#7c3aed,#c084fc)}
 </style></head>
 <body><div class="box">
   <p class="alert">[PORTES & RAIDS]</p><h1>Portes & Raids</h1>
   <div class="gold" id="hud">Chargement...</div>
+  <button class="btn ok wide" id="reprise" style="display:none" onclick="location.href='combat.html'">▶ Reprendre mon combat en cours</button>
+  <p id="info" style="color:#93c5fd;margin:6px 0"></p>
   <div class="tabs">
-    <button class="tab on" data-t="p">🔵 Portes</button>
-    <button class="tab" data-t="r">🔴 Raids</button>
-    <button class="tab" data-t="g">🟣 Guilde</button>
+    <button class="tab on" data-t="p">🔵 Portes</button><button class="tab" data-t="r">🔴 Raids</button><button class="tab" data-t="g">🟣 Guilde</button>
   </div>
 
   <div class="sec on" id="p">
-    <button class="btn ok wide" id="reprise" style="display:none" onclick="location.href='combat.html'">▶ Reprendre un combat en cours</button>
+    <select id="selP"></select>
     <div id="portes">Chargement...</div>
-    <button class="btn wide" id="rr" onclick="api({action:'reroll'}).then(charger)">🔄 Nouvelles portes</button>
+    <button class="btn wide" id="rr">🔄 Nouvelles portes</button>
   </div>
-  <div class="sec" id="r"><div class="row" style="display:block">🔴 <b>Raids solo</b><br>3 raids par palier : enchaînement, boss à mécanique, survie. 2 clés par raid, progression sauvegardée, objets rares.<br><span class="sm">Arrive à la prochaine mise à jour.</span></div></div>
-  <div class="sec" id="g"><div class="row" style="display:block" id="gtxt"></div></div>
+  <div class="sec" id="r">
+    <select id="selR"></select>
+    <div id="raids"></div>
+    <h1 class="s">⚒️ Forge (🔷 <span id="ecl">0</span> Éclats)</h1>
+    <p class="sm">Fabrique un objet de raid que tu n'as pas encore eu : 40 Éclats (épique) ou 100 (légendaire).</p>
+    <div id="forge"></div>
+  </div>
+  <div class="sec" id="g"><div id="gui"></div></div>
 
   <button class="btn back wide" onclick="location.href='equip.html'">🎒 Équipement</button>
   <button class="btn back wide" onclick="location.href='shop.html'">🛒 Boutique</button>
@@ -30,27 +38,31 @@
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const api = b => fetch('api_Combat.php', b ? { method: 'POST', body: new URLSearchParams(b) } : {})
-  .then(async r => {
-    if (r.status === 401) { location.href = 'index.php'; throw 0; }
-    const t = await r.text();
-    try { return JSON.parse(t); } catch (e) { throw new Error('Réponse non JSON (' + r.status + ') : ' + (t.slice(0, 600) || '[vide]')); }
-  });
+const COUL = { common: '#94a3b8', rare: '#3b82f6', epic: '#a855f7', legend: '#fbbf24' };
+const ROLES = { tank: '🛡️ Tank', assaillant: '⚔️ Assaillant', eclaireur: '🏹 Éclaireur' };
+const q = n => n ? '?palier=' + n : '';
+const dur = s => s <= 0 ? 'terminé' : (s >= 86400 ? Math.floor(s / 86400) + ' j ' : '') + Math.floor((s % 86400) / 3600) + ' h';
+const call = (url, b) => fetch(url, b ? { method: 'POST', body: new URLSearchParams(b) } : {}).then(async r => {
+  if (r.status === 401) { location.href = 'index.php'; throw 0; }
+  const t = await r.text();
+  try { return JSON.parse(t); } catch (e) { throw new Error('Réponse non JSON (' + r.status + ') : ' + (t.slice(0, 400) || '[vide]')); }
+});
+const opts = (max, cur) => Array.from({ length: max }, (_, i) => `<option value="${i + 1}" ${i + 1 === cur ? 'selected' : ''}>Palier ${i + 1}</option>`).join('');
+const itemTxt = i => `<span style="color:${COUL[i.r]}">${i.ic} <b>${esc(i.nom)}</b></span> <span class="sm">(${esc(i.desc)})</span>`;
+let pP = 0, pR = 0;
+
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.remove('on')); t.classList.add('on');
   document.querySelectorAll('.sec').forEach(s => s.classList.toggle('on', s.id === t.dataset.t));
 });
 
-function charger() {
-  api().then(d => {
-    $('hud').innerHTML = `🔑 Clés : ${d.cles} | Niveau ${d.niveau} · Rang [${d.rang}] · Palier ${d.palier}`;
-    $('reprise').style.display = d.combat ? 'block' : 'none';
-    $('gtxt').innerHTML = d.niveau < 10
-      ? '🔒 <b>Raids de guilde</b> : rang C requis (niveau 10).'
-      : '🟣 <b>Raids de guilde</b> : 2 à 5 membres, PV du boss partagés, fenêtre de 5 jours.<br><span class="sm">Arrive à la prochaine mise à jour.</span>';
+function chargerPortes() {
+  return call('api_Combat.php' + q(pP)).then(d => {
+    pP = d.palier_sel;
+    $('selP').innerHTML = opts(d.palier, pP);
     if (d.ferme) {
       $('rr').disabled = true;
-      $('portes').innerHTML = `<div class="row" style="display:block">🔒 <b>Portes fermées</b><br>Elles s'ouvrent les jours de repos : <b>mardi, vendredi et dimanche</b>.<br>Aujourd'hui, fais ta quête pour gagner des clés.<br><a class="btn" href="quests.html">⚔️ Aller à la quête</a></div>`;
+      $('portes').innerHTML = `<div class="card">🔒 <b>Portes fermées</b><br>Elles s'ouvrent les jours de repos : <b>mardi, vendredi et dimanche</b>.<br>Aujourd'hui, fais ta quête pour gagner des clés.<br><a class="btn" href="quests.html">⚔️ Aller à la quête</a></div>`;
       return;
     }
     $('rr').disabled = false;
@@ -58,14 +70,67 @@ function charger() {
       const risque = d.niveau < p.niveauRequis;
       return `<div class="row"><span><b>[Porte Rang ${p.rang}]</b> ${esc(p.nom)}<br><span class="sm">Palier ${p.palier} · niveau conseillé ${p.niveauRequis} · ${p.diff}</span>
         ${risque ? '<br><span style="color:#f87171">☠️ Très dangereux pour ton niveau</span>' : ''}</span>
-        <button class="btn ${risque ? 'no' : ''}" ${d.cles > 0 ? '' : 'disabled'} onclick="entrer('${p.id}')">Franchir</button></div>`;
+        <button class="btn ${risque ? 'no' : ''}" ${d.cles > 0 ? '' : 'disabled'} onclick="entrerPorte('${p.id}')">Franchir</button></div>`;
     }).join('');
-  }).catch(e => { if (e !== 0) $('portes').textContent = e.message; });
+  });
 }
-function entrer(id) {
-  api({ action: 'enter', id })
+
+function chargerRaids() {
+  return call('api_Raids.php' + q(pR)).then(d => {
+    pR = d.sel;
+    $('hud').innerHTML = `🔑 ${d.cles} clés · 🔷 ${d.eclats} Éclats | Palier ${d.palier}`;
+    $('reprise').style.display = d.combat ? 'block' : 'none';
+    $('ecl').textContent = d.eclats;
+    $('selR').innerHTML = opts(d.palier_max_raid, pR);
+
+    $('raids').innerHTML = d.raids.map(r => `<div class="card"><b>${esc(r.nom)}</b> <span class="sm">· ${r.typeNom} · ${r.etages} étage(s) · 2 🔑 · terminé ${r.wins} fois</span><br>
+      <span class="sm">${esc(r.note)}</span><br>Butin : ${itemTxt(r.item)} ${r.item.poss ? '✔' : ''}
+      <button class="btn wide" ${d.ferme ? 'disabled' : ''} onclick="agir({action:'enter',id:'${r.id}'})">${d.ferme ? '🔒 Ouvert mar / ven / dim' : 'Entrer dans le raid (2 🔑)'}</button></div>`).join('') || 'Aucun raid.';
+
+    $('forge').innerHTML = d.forge.length ? d.forge.map(f => `<div class="row"><span>${itemTxt(f)}</span>
+      <button class="btn" ${d.eclats >= f.cout ? '' : 'disabled'} onclick="agir({action:'forge',id:'${f.id}'})">${f.cout} 🔷</button></div>`).join('') : '<p class="sm">Rien à forger pour le moment.</p>';
+
+    // ----- Guilde -----
+    const g = d.gui; let h = '';
+    if (!g.niveau_ok) h = '<div class="card">🔒 Les raids de guilde demandent le <b>rang C (niveau 10)</b>.</div>';
+    else if (!g.guilde) h = '<div class="card">Rejoins ou fonde une guilde pour lancer des raids à plusieurs.<br><a class="btn" href="guilde.html">🏰 Guildes</a></div>';
+    else if (g.raid) {
+      const r = g.raid, pct = Math.max(0, Math.round(r.hp / r.max * 100));
+      h = `<div class="card"><b>🟣 ${esc(r.nom)}</b> <span class="sm">· boss : ${esc(r.boss)} · palier ${r.palier}</span>
+        <div class="hp"><i style="width:${pct}%"></i></div><span class="sm">${r.hp} / ${r.max} PV · fin dans ${dur(r.reste)}</span><br>
+        <span class="sm">${esc(r.note)}</span><br>Butin : ${itemTxt(r.item)}<br>
+        <span class="sm">Rôles : 🛡️ Tank (−20 % dégâts reçus), ⚔️ Assaillant (+20 % dégâts), 🏹 Éclaireur (+10 % critique). Les 3 rôles présents : +10 % dégâts pour tous.</span></div>`;
+      h += r.membres.map(m => `<div class="row"><span><b>${esc(m.name)}</b> ${ROLES[m.role]} ${m.ko ? '💀 K.O.' : ''}</span><span>${m.dmg} dégâts</span></div>`).join('');
+      if (!r.moi) h += `<select id="roleSel"><option value="">Rôle automatique</option><option value="tank">🛡️ Tank</option><option value="assaillant">⚔️ Assaillant</option><option value="eclaireur">🏹 Éclaireur</option></select>
+        <button class="btn wide" ${r.peut && !d.ferme && d.cles > 0 ? '' : 'disabled'} onclick="agir({action:'g_join',role:$('roleSel').value})">Rejoindre le raid (1 🔑)</button>`;
+      else h += `<button class="btn ok wide" ${d.ferme || r.moi.ko ? 'disabled' : ''} onclick="agir({action:'g_fight'})">${d.ferme ? '🔒 Combats mar / ven / dim' : r.moi.ko ? '💀 K.O. aujourd’hui' : '⚔️ Combattre le boss'}</button>`;
+    } else if (g.dispo.length) {
+      h = '<div class="card">Aucun raid actif. En lancer un coûte rien, chaque membre paiera 1 🔑 pour participer (2 membres minimum, 5 jours).</div>' +
+        g.dispo.map(x => `<div class="card"><b>${esc(x.nom)}</b> <span class="sm">· palier ${x.palier}</span><br>Butin : ${itemTxt(x.item)}
+          <button class="btn wide" ${d.ferme ? 'disabled' : ''} onclick="agir({action:'g_start',id:'${x.id}'})">${d.ferme ? '🔒 Lancement mar / ven / dim' : 'Lancer ce raid'}</button></div>`).join('');
+    } else h = '<div class="card">Aucun raid de guilde actif. Le chef ou le bras droit peut en lancer un (palier 5 minimum).</div>';
+    $('gui').innerHTML = h;
+  });
+}
+
+function charger() {
+  chargerPortes().catch(e => { if (e !== 0) $('portes').textContent = e.message; });
+  chargerRaids().catch(e => { if (e !== 0) $('raids').textContent = e.message; });
+}
+function agir(b) {
+  call('api_Raids.php', b).then(r => {
+    if (r.ok === false) { alert('[SYSTÈME] ' + r.msg); return; }
+    if (b.action === 'enter' || b.action === 'g_fight') { location.href = 'combat.html'; return; }
+    $('info').textContent = r.msg || ''; charger();
+  }).catch(e => { if (e !== 0) alert(e.message); });
+}
+function entrerPorte(id) {
+  call('api_Combat.php', { action: 'enter', id })
     .then(r => r.ok ? location.href = 'combat.html' : (alert('[SYSTÈME] ' + r.error), charger()))
     .catch(e => { if (e !== 0) alert(e.message); });
 }
+$('rr').onclick = () => call('api_Combat.php', { action: 'reroll' }).then(chargerPortes);
+$('selP').onchange = () => { pP = +$('selP').value; chargerPortes().catch(() => {}); };
+$('selR').onchange = () => { pR = +$('selR').value; chargerRaids().catch(() => {}); };
 charger();
 </script></body></html>
