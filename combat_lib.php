@@ -53,12 +53,18 @@ function bossParId(string $id): ?array {
 }
 function typeOmbre(string $sid): string { return ['attaque', 'garde', 'mixte'][(crc32($sid) & 0x7fffffff) % 3]; }
 function serieOmbre(string $sid, array $b): int { return 1 + intdiv(max(1, (int)$b['palier']) - 1, 3) + (strpos($sid, 'raid_') === 0 ? 1 : 0); }
-function ombreDe(string $sid, array $b): array {
+function ombreDe(string $sid, array $b, ?int $grade = null): array {
+    if ($grade === null) {
+        global $pdo;
+        $s = $pdo->prepare("SELECT grade FROM shadows WHERE player_id=? AND boss_id=?");
+        $s->execute([(int)($_SESSION['pid'] ?? 0), $sid]);
+        $g = $s->fetchColumn(); $grade = $g === false ? 0 : (int)$g;
+    }
     $t = typeOmbre($sid);
     $base = $b['force'] * 1.1 + $b['agilite'] * 0.5;
-    return ['id'=>$sid, 'nom'=>$b['nom'], 'type'=>$t,
-            'atk'=>(int)round($base * ['attaque'=>1.3, 'garde'=>.4, 'mixte'=>.8][$t]),
-            'def'=>['attaque'=>0, 'garde'=>.4, 'mixte'=>.2][$t], 'tours'=>3];
+    return ['id'=>$sid, 'nom'=>$b['nom'], 'type'=>$t, 'grade'=>$grade,
+            'atk'=>(int)round($base * ['attaque'=>1.3, 'garde'=>.4, 'mixte'=>.8][$t] * (1 + .35 * $grade)),
+            'def'=>min(.6, ['attaque'=>0, 'garde'=>.4, 'mixte'=>.2][$t] * (1 + .25 * $grade)), 'tours'=>3];
 }
 function besoin(string $a, array $p, array $b, array $bon, array $table, int $series = 1): array {
     [$exo, $base] = $table[$a];
@@ -67,12 +73,13 @@ function besoin(string $a, array $p, array $b, array $bon, array $table, int $se
     return ['exo'=>$exo, 'n'=>(int)max($exo === 'gainage' ? 3 : 1, round($brut * (1 - $r))), 'base'=>(int)round($brut), 'red'=>(int)round($r * 100), 'series'=>$series];
 }
 function ombresDispo(PDO $pdo, int $pid, array $p, array $cb, array $bon): array {
-    $s = $pdo->prepare("SELECT boss_id FROM shadows WHERE player_id=?"); $s->execute([$pid]);
+    $s = $pdo->prepare("SELECT boss_id, grade FROM shadows WHERE player_id=?"); $s->execute([$pid]);
     $out = []; $vu = $cb['ombres_utilisees'] ?? [];
-    foreach ($s->fetchAll(PDO::FETCH_COLUMN) as $sid) {
+    foreach ($s->fetchAll() as $row) {
+        $sid = $row['boss_id'];
         $b = bossParId($sid);
         if (!$b) continue;
-        $o = ombreDe($sid, $b); $ser = serieOmbre($sid, $b);
+        $o = ombreDe($sid, $b, (int)$row['grade']); $ser = serieOmbre($sid, $b);
         $n = besoin('invocation', $p, $cb['b'], $bon, BASE_RAID, $ser);
         $out[] = ['id'=>$sid, 'nom'=>$b['nom'], 'type'=>$o['type'], 'atk'=>$o['atk'], 'def'=>(int)round($o['def'] * 100),
                   'series'=>$ser, 'n'=>$n['n'], 'palier'=>(int)$b['palier'], 'utilisee'=>in_array($sid, $vu, true)];
@@ -140,7 +147,7 @@ function resoudre(array &$cb, array $p, string $act, float $ratio, int $ombres, 
     $r = ['dB'=>0, 'dO'=>0, 'dP'=>0, 'heal'=>0, 'crit'=>false, 'furie'=>false, 'fin'=>null]; $esq = 0.0;
 
     if ($act === 'attaque' && $ratio > 0) {
-        $d = (($p['str'] + $p['agility']) * 1.2 + $p['level'] * 3) * (1 + .03 * min(10, $ombres)) * $ratio;
+        $d = (($p['str'] + $p['agility']) * 1.2 + $p['level'] * 3) * (1 + .03 * min(10, $ombres) + ($bon['dmg'] ?? 0)) * $ratio;
         if ($role === 'assaillant') $d *= 1.2;
         if (!empty($cb['groupe_bonus'])) $d *= 1.1;
         if ($mod === 'bouclier' && $cb['tour'] % 2 === 1) { $d *= .4; $log[] = '🛡️ Bouclier actif : tes dégâts sont réduits.'; }
