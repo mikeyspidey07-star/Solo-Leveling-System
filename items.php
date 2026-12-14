@@ -54,20 +54,33 @@ function equipes(PDO $pdo, int $pid): array {
             $pdo->prepare("REPLACE INTO equipped(player_id,slot,item) VALUES(?,?,?)")->execute([$pid, $sl, $best]);
         }
     }
+    // ombre active (effet ciblé)
+    $a = $pdo->prepare("SELECT s.boss_id, s.grade FROM players p JOIN shadows s ON s.player_id=p.id AND s.boss_id=p.ombre_active WHERE p.id=?");
+    $a->execute([$pid]);
+    if ($o = $a->fetch()) $eq['ombre'] = 'ombre:' . $o['boss_id'] . ':' . (int)$o['grade'];
     return $eq;
 }
 function bonus(array $eq): array {
-    $r = ['pompes'=>0, 'gainage'=>0, 'squats'=>0, 'xp'=>0, 'or'=>0, 'res'=>0, 'second'=>false];
+    $r = ['pompes'=>0, 'gainage'=>0, 'squats'=>0, 'xp'=>0, 'or'=>0, 'res'=>0, 'dmg'=>0, 'second'=>false];
     foreach ($eq as $id) {
+        if (strpos($id, 'ombre:') === 0) {
+            [, $sid, $g] = explode(':', $id, 3); $g = (int)$g;
+            $t = ['attaque', 'garde', 'mixte'][(crc32($sid) & 0x7fffffff) % 3];
+            if ($t === 'attaque')   $r['dmg'] += .06 + .03 * $g;
+            elseif ($t === 'garde') $r['res'] += .04 + .02 * $g;
+            else { $r['xp'] += .03 + .015 * $g; $r['or'] += .03 + .015 * $g; }
+            continue;
+        }
         $d = ITEMS[$id];
         foreach (($d['red'] ?? []) as $e => $v) $r[$e] += $v;
         foreach (['xp', 'or', 'res'] as $k) $r[$k] += $d[$k] ?? 0;
         if (!empty($d['second'])) $r['second'] = true;
     }
     foreach (['pompes', 'gainage', 'squats'] as $e) $r[$e] = min(PLANCHER, $r[$e]);
-    $r['xp'] = min(.20, $r['xp']); $r['or'] = min(.25, $r['or']); $r['res'] = min(.30, $r['res']);
+    $r['xp'] = min(.20, $r['xp']); $r['or'] = min(.25, $r['or']); $r['res'] = min(.30, $r['res']); $r['dmg'] = min(.30, $r['dmg']);
     return $r;
 }
+
 function stockDuJour(): array {
     $j = date('Y-m-d');
     $pool = ['gants','epee','armure','bottes','amulette','dague','ceinture','cotte','talisman','bourse'];
