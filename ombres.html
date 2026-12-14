@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Armée des Ombres</title><link rel="stylesheet" href="theme.css">
+<style>.sm{color:#94a3b8;font-size:.75rem}.row .btn{margin:2px 0}.row>span:last-child{display:flex;flex-direction:column}</style></head>
+<body><div class="box">
+  <p class="alert">[ARMÉE DES OMBRES]</p><h1>👥 Armée des Ombres</h1>
+  <div class="gold" id="hud">Chargement...</div>
+  <p id="info" style="color:#93c5fd;margin:6px 0"></p>
+  <input id="q" placeholder="Rechercher une ombre...">
+  <select id="ft"><option value="">Tous les types</option><option value="attaque">⚔️ Assaut</option><option value="garde">🛡️ Bouclier</option><option value="mixte">⚖️ Mixte</option></select>
+  <div id="liste"></div>
+  <p class="sm">Une ombre est invoquée en raid avec des squats. L’ombre active donne un effet permanent en combat. L’évolution augmente ses dégâts et son absorption.</p>
+  <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TYPE = { attaque: '⚔️ Assaut', garde: '🛡️ Bouclier', mixte: '⚖️ Mixte' };
+const COUL = ['#94a3b8', '#34d399', '#60a5fa', '#a855f7', '#fbbf24'];
+let D = null;
+const api = b => fetch('api_Ombres.php', b ? { method: 'POST', body: new URLSearchParams(b) } : {})
+  .then(r => { if (r.status === 401) { location.href = 'index.php'; throw 0; } return r.json(); });
+const act = b => api(b).then(r => { $('info').textContent = r.msg || r.error || ''; charger(); });
+
+function rendre() {
+  const q = $('q').value.trim().toLowerCase(), ft = $('ft').value;
+  const l = D.ombres.filter(o => (!q || o.nom.toLowerCase().includes(q)) && (!ft || o.type === ft));
+  $('liste').innerHTML = l.length ? l.map(o => `<div class="row" style="${o.active ? 'border-color:#facc15' : ''}">
+    <span><b style="color:${COUL[o.grade]}">${esc(o.nom)}</b> ${o.active ? '⭐' : ''}<br>
+    <span class="sm">${TYPE[o.type]} · palier ${o.palier}${o.raid ? ' · raid' : ''} · <b style="color:${COUL[o.grade]}">${o.gradeNom}</b> · ${o.atk} dégâts par tour${o.def ? ' · absorbe ' + o.def + ' %' : ''} · ${o.series} série(s)</span><br>
+    <span class="sm">Si active : ${o.effet}</span></span>
+    <span>${o.active ? `<button class="btn back" onclick="act({action:'off'})">Désactiver</button>` : `<button class="btn" onclick="act({action:'active',id:'${o.id}'})">Activer</button>`}
+    ${o.cout ? `<button class="btn ok" ${D.gold >= o.cout.or && D.eclats >= o.cout.eclats ? '' : 'disabled'} onclick="act({action:'evoluer',id:'${o.id}'})">Évoluer (${o.cout.or} Or, ${o.cout.eclats} 🔷)</button>` : '<span class="sm">Grade max</span>'}</span></div>`).join('')
+    : '<p class="sm">Aucune ombre. Bats un boss et choisis d’extraire son ombre.</p>';
+}
+function charger() {
+  api().then(d => {
+    D = d;
+    $('hud').innerHTML = `${d.total} ombre(s) · bonus passif +${d.passif} % de dégâts · 🪙 ${d.gold} Or · 🔷 ${d.eclats} Éclats`;
+    rendre();
+  }).catch(e => { if (e !== 0) $('liste').textContent = 'Erreur serveur.'; });
+}
+$('q').oninput = $('ft').onchange = () => D && rendre();
+charger();
+</script></body></html>
