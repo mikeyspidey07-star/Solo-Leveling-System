@@ -103,7 +103,7 @@ switch ($_POST['action'] ?? '') {
             $pdo->prepare("UPDATE players SET reps_jour=IF(reps_date=?,reps_jour,0)+?, reps_date=? WHERE id=?")->execute([$today, $c, $today, $id]);
         }
         if ($pd['act'] === 'invocation') $cb['summon'] = $pd['ombre'];
-        $om = (int)$pdo->query("SELECT COUNT(*) FROM shadows WHERE player_id=$id")->fetchColumn();
+        $om = (int)round((float)$pdo->query("SELECT COALESCE(SUM(1 + grade * 0.5), 0) FROM shadows WHERE player_id=$id")->fetchColumn());
         $res = $cb['type'] === 'graid' ? tourGraid($pdo, $id, $p, $cb, $pd['act'], $ratio, $om, $bon, $log)
                                        : resoudre($cb, $p, $pd['act'], $ratio, $om, $bon, $log);
         reponse($pdo, $id, $cb, $log, $res, $ratio);
