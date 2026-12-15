@@ -111,7 +111,6 @@ function repondreOffre(PDO $pdo, int $pid, bool $oui): array {
     }
     return ['ok'=>true, 'msg'=>"Tu laisses l'ombre de {$o['nom']} s'éteindre."];
 }
-
 function payload(PDO $pdo, array $p, array $cb, array $bon, array $inv): array {
     $b = $cb['b']; $table = actionsPour($cb['type']); $bs = [];
     foreach ($table as $a => $_) if ($a !== 'invocation') $bs[$a] = besoin($a, $p, $b, $bon, $table);
@@ -126,7 +125,9 @@ function payload(PDO $pdo, array $p, array $cb, array $bon, array $inv): array {
             'ombres'=>$raid ? ombresDispo($pdo, (int)$_SESSION['pid'], $p, $cb, $bon) : [],
             'actives'=>array_map(fn($o) => ['nom'=>$o['nom'], 'type'=>$o['type'], 'tours'=>$o['tours']], $cb['ombres'] ?? []),
             'etage'=>$r ? ['n'=>$r['stage'] + 1, 'total'=>count($r['stages']), 'raid'=>$r['nom']] : null,
-            'groupe'=>$cb['type'] === 'graid' ? ['role'=>$cb['role'], 'raid'=>$cb['gnom']] : null];
+            'groupe'=>$cb['type'] === 'graid' ? ['role'=>$cb['role'], 'raid'=>$cb['gnom']] : null]
+           + resumeBonus($pdo, (int)$_SESSION['pid'], $bon);
+
 }
 function appliquerXp(PDO $pdo, int $pid, int $xp, int $gold): array {
     $s = $pdo->prepare("SELECT xp, level, max_xp, rang_valide FROM players WHERE id=?"); $s->execute([$pid]); $p = $s->fetch();
@@ -334,4 +335,24 @@ function reponse(PDO $pdo, int $id, array $cb, array $log, array $res, float $ra
     $out = ['ok'=>true, 'ratio'=>$ratio, 'log'=>$log, 'res'=>$res, 'fin'=>$fin] + payload($pdo, $p, $cb, $bon, $inv);
     if ($fin) effacerCb($pdo, $id); else sauverCb($pdo, $id, $cb);
     rep($out);
+}
+function effetOmbreTexte(string $sid, int $g): string {
+    $t = typeOmbre($sid);
+    if ($t === 'attaque') return '+' . round((.06 + .03 * $g) * 100) . ' % de dégâts';
+    if ($t === 'garde')   return '−' . round((.04 + .02 * $g) * 100) . ' % de dégâts reçus';
+    return '+' . round((.03 + .015 * $g) * 100, 1) . ' % d’XP et d’Or';
+}
+function resumeBonus(PDO $pdo, int $pid, array $bon): array {
+    $eq = equipes($pdo, $pid); $liste = [];
+    foreach (SLOTS as $sl => $nom) if (isset($eq[$sl])) $liste[] = ITEMS[$eq[$sl]]['ic'] . ' ' . ITEMS[$eq[$sl]]['nom'];
+    $om = null;
+    if (isset($eq['ombre'])) {
+        [, $sid, $g] = explode(':', $eq['ombre'], 3);
+        $b = bossParId($sid);
+        if ($b) $om = ['nom' => $b['nom'], 'grade' => (int)$g, 'effet' => effetOmbreTexte($sid, (int)$g)];
+    }
+    $pc = fn($x) => (int)round($x * 100);
+    return ['equip' => $liste, 'ombre_active' => $om,
+            'bonus' => ['pompes' => $pc($bon['pompes']), 'gainage' => $pc($bon['gainage']), 'squats' => $pc($bon['squats']), 'xp' => $pc($bon['xp']),
+                        'or' => $pc($bon['or']), 'res' => $pc($bon['res']), 'dmg' => $pc($bon['dmg'] ?? 0), 'second' => $bon['second']]];
 }
