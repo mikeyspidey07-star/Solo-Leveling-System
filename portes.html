@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Portes & Raids</title><link rel="stylesheet" href="theme.css">
 <style>
-.tabs{display:flex;gap:6px;margin:10px 0}.tab{flex:1;background:#1e3a8a;color:#fff;border:0;padding:9px;border-radius:6px;font:inherit;font-weight:bold;cursor:pointer}
+.tabs{display:flex;gap:6px;margin:10px 0}.tab{flex:1;background:#1e3a8a;color:#fff;border:0;padding:9px 4px;border-radius:6px;font:inherit;font-weight:bold;font-size:.85rem;cursor:pointer}
 .tab.on{background:#3b82f6;box-shadow:0 0 12px #3b82f6}.sec{display:none}.sec.on{display:block}
 .sm{color:#94a3b8;font-size:.75rem}h1.s{margin-top:14px;font-size:1.05rem}
 .card{text-align:left;padding:10px;margin-bottom:8px;border:1px solid #1e40af;border-radius:8px;background:rgba(30,58,138,.2)}
@@ -14,7 +14,7 @@
   <button class="btn ok wide" id="reprise" style="display:none" onclick="location.href='combat.html'">▶ Reprendre mon combat en cours</button>
   <p id="info" style="color:#93c5fd;margin:6px 0"></p>
   <div class="tabs">
-    <button class="tab on" data-t="p">🔵 Portes</button><button class="tab" data-t="r">🔴 Raids</button><button class="tab" data-t="g">🟣 Guilde</button>
+    <button class="tab on" data-t="p">🔵 Portes</button><button class="tab" data-t="r">🔴 Raids</button><button class="tab" data-t="g">🟣 Guilde</button><button class="tab" data-t="f" id="tabF">⚒️ Forge</button>
   </div>
 
   <div class="sec on" id="p">
@@ -25,11 +25,14 @@
   <div class="sec" id="r">
     <select id="selR"></select>
     <div id="raids"></div>
-    <h1 class="s">⚒️ Forge (🔷 <span id="ecl">0</span> Éclats)</h1>
-    <p class="sm">Fabrique un objet de raid que tu n'as pas encore eu : 40 Éclats (épique) ou 100 (légendaire).</p>
-    <div id="forge"></div>
   </div>
   <div class="sec" id="g"><div id="gui"></div></div>
+  <div class="sec" id="f">
+    <h1 class="s">⚒️ Forge (🔷 <span id="ecl">0</span> Éclats)</h1>
+    <p class="sm">Fabrique un objet de raid que tu n'as pas encore eu : 40 Éclats (épique) ou 100 (légendaire). Les Éclats viennent des raids.</p>
+    <div id="forge"></div>
+    <button class="btn wide" onclick="location.href='equip.html'">🎒 Équiper mes objets</button>
+  </div>
 
   <button class="btn back wide" onclick="location.href='equip.html'">🎒 Équipement</button>
   <button class="btn back wide" onclick="location.href='shop.html'">🛒 Boutique</button>
@@ -87,6 +90,9 @@ function chargerRaids() {
       <span class="sm">${esc(r.note)}</span><br>Butin : ${itemTxt(r.item)} ${r.item.poss ? '✔' : ''}
       <button class="btn wide" ${d.ferme ? 'disabled' : ''} onclick="agir({action:'enter',id:'${r.id}'})">${d.ferme ? '🔒 Ouvert mar / ven / dim' : 'Entrer dans le raid (2 🔑)'}</button></div>`).join('') || 'Aucun raid.';
 
+    // ----- Forge (onglet dédié) -----
+    const dispo = d.forge.filter(f => d.eclats >= f.cout).length;
+    $('tabF').textContent = '⚒️ Forge' + (dispo ? ' (' + dispo + ')' : '');
     $('forge').innerHTML = d.forge.length ? d.forge.map(f => `<div class="row"><span>${itemTxt(f)}</span>
       <button class="btn" ${d.eclats >= f.cout ? '' : 'disabled'} onclick="agir({action:'forge',id:'${f.id}'})">${f.cout} 🔷</button></div>`).join('') : '<p class="sm">Rien à forger pour le moment.</p>';
 
@@ -105,7 +111,7 @@ function chargerRaids() {
         <button class="btn wide" ${r.peut && !d.ferme && d.cles > 0 ? '' : 'disabled'} onclick="agir({action:'g_join',role:$('roleSel').value})">Rejoindre le raid (1 🔑)</button>`;
       else h += `<button class="btn ok wide" ${d.ferme || r.moi.ko ? 'disabled' : ''} onclick="agir({action:'g_fight'})">${d.ferme ? '🔒 Combats mar / ven / dim' : r.moi.ko ? '💀 K.O. aujourd’hui' : '⚔️ Combattre le boss'}</button>`;
     } else if (g.dispo.length) {
-      h = '<div class="card">Aucun raid actif. En lancer un coûte rien, chaque membre paiera 1 🔑 pour participer (2 membres minimum, 5 jours).</div>' +
+      h = '<div class="card">Aucun raid actif. En lancer un ne coûte rien, chaque membre paiera 1 🔑 pour participer (2 membres minimum, 5 jours).</div>' +
         g.dispo.map(x => `<div class="card"><b>${esc(x.nom)}</b> <span class="sm">· palier ${x.palier}</span><br>Butin : ${itemTxt(x.item)}
           <button class="btn wide" ${d.ferme ? 'disabled' : ''} onclick="agir({action:'g_start',id:'${x.id}'})">${d.ferme ? '🔒 Lancement mar / ven / dim' : 'Lancer ce raid'}</button></div>`).join('');
     } else h = '<div class="card">Aucun raid de guilde actif. Le chef ou le bras droit peut en lancer un (palier 5 minimum).</div>';
