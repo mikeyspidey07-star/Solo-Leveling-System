@@ -129,11 +129,16 @@ function payload(PDO $pdo, array $p, array $cb, array $bon, array $inv): array {
             'groupe'=>$cb['type'] === 'graid' ? ['role'=>$cb['role'], 'raid'=>$cb['gnom']] : null];
 }
 function appliquerXp(PDO $pdo, int $pid, int $xp, int $gold): array {
-    $s = $pdo->prepare("SELECT xp, level, max_xp FROM players WHERE id=?"); $s->execute([$pid]); $p = $s->fetch();
-    $x = (int)$p['xp'] + $xp; $lv = (int)$p['level']; $mx = (int)$p['max_xp']; $up = 0;
-    while ($x >= $mx) { $x -= $mx; $lv++; $mx += 50; $up++; }
+    $s = $pdo->prepare("SELECT xp, level, max_xp, rang_valide FROM players WHERE id=?"); $s->execute([$pid]); $p = $s->fetch();
+    $cap = PLAFOND_NIVEAU[min(5, (int)$p['rang_valide'])];
+    $x = (int)$p['xp'] + $xp; $lv = (int)$p['level']; $mx = (int)$p['max_xp']; $up = 0; $bloque = false;
+    while ($x >= $mx) {
+        if ($lv >= $cap) { $x = $mx; $bloque = true; break; }      // niveau bloqué : épreuve de rang requise
+        $x -= $mx; $lv++; $mx += 50; $up++;
+    }
     $pdo->prepare("UPDATE players SET xp=?, level=?, max_xp=?, gold=gold+? WHERE id=?")->execute([$x, $lv, $mx, $gold, $pid]);
-    return ['levelUps' => $up];
+    return ['levelUps' => $up, 'bloque' => $bloque];
+
 }
 function etageSuivant(array &$cb, array &$log): void {
     $cb['raid']['stage']++;

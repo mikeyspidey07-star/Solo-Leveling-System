@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Programme</title><link rel="stylesheet" href="theme.css">
+<style>
+.sm{color:#94a3b8;font-size:.75rem}h1.s{margin-top:14px;font-size:1.05rem}
+.bar{height:12px;background:#1e293b;border-radius:6px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:linear-gradient(90deg,#1d4ed8,#60a5fa)}
+.cur{border-color:#facc15;box-shadow:0 0 10px #facc1566}
+.bl{text-align:left}
+</style></head>
+<body><div class="box">
+  <p class="alert">[PROGRAMME DE L'ANNÉE]</p><h1>📅 Programme & Records</h1>
+  <div class="gold" id="hud">Chargement...</div>
+  <h1 class="s">Ma position</h1><div class="row" style="display:block" id="pos"></div>
+  <h1 class="s">Mes records</h1><div id="rec"></div>
+  <h1 class="s">Séance du jour</h1><div class="row" style="display:block" id="jour"></div>
+  <h1 class="s">L'année en 13 blocs</h1><div id="annee"></div>
+  <h1 class="s">Conseils</h1>
+  <div class="row bl" style="display:block"><span class="sm">
+    • Échauffe-toi 5 minutes avant chaque séance.<br>
+    • Protéines : environ 1,6 à 2 g par kg et par jour, avec un léger surplus calorique si tu veux prendre de la masse.<br>
+    • Dors 7 à 9 heures, c'est là que tu progresses.<br>
+    • Pèse-toi une fois par semaine, le même jour, pour suivre la tendance.<br>
+    • Pour le dos, en attendant une barre de traction : « superman » au sol, 3 × 20 à 30 secondes, 2 fois par semaine, hors du jeu.<br>
+    • Une douleur qui dure aux genoux, aux poignets ou aux épaules : arrête et consulte un professionnel.</span></div>
+  <button class="btn wide" onclick="location.href='quests.html'">⚔️ Quête du jour</button>
+  <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+fetch('api_Programme.php').then(r => { if (r.status === 401) { location.href = 'index.php'; return; } return r.json(); }).then(d => {
+  if (!d) return;
+  const e = d.etat, p = d.plan, cap = d.plafond >= 999 ? 'illimité' : d.plafond;
+  $('hud').innerHTML = `Niv. ${d.niveau} · Rang validé [${d.rang_valide}] · niveau maximum ${cap}`;
+
+  $('pos').innerHTML = e.tests === 0
+    ? 'Aucune évaluation pour le moment : ta prochaine séance sera l’<b>évaluation de départ</b> (pompes, gainage, squats au maximum).'
+    : `<b>Bloc ${e.bloc} sur 13</b> · semaine ${e.semaine}/4 · phase <b>${esc(e.phase)}</b><div class="bar"><i style="width:${Math.round((28 - e.avant_test) / 28 * 100)}%"></i></div>
+       <span class="sm">${e.du ? 'Épreuve des records à ta prochaine séance !' : 'Prochaine épreuve des records dans ' + e.avant_test + ' jour(s).'}</span>`;
+
+  const n = d.prochain_rang, r = d.records;
+  const ligne = (nom, v, obj, unite) => `<div class="row"><span>${nom}</span><span><b>${v ?? '—'}</b> ${unite}${n ? ` <span class="sm">/ objectif rang [${n.nom}] : ${obj} ${v >= obj ? '✔' : ''}</span>` : ''}</span></div>`;
+  $('rec').innerHTML = ligne('💪 Pompes strictes', r.pompes, n && n.pompes, '') + ligne('🧘 Gainage', r.gainage, n && n.gainage, 's') + ligne('🦵 Squats', r.squats, n && n.squats, '')
+    + (n ? `<p class="sm">Atteins les trois objectifs lors d’une épreuve des records pour valider le rang [${n.nom}] et débloquer tes niveaux.</p>` : '<p class="sm">Rang maximum validé.</p>');
+
+  if (p.type === 'seance') {
+    const g = {};
+    p.series.forEach(s => { const k = s.label.split(' : série')[0]; (g[k] = g[k] || { n: 0, c: s.cible, u: s.exo === 'gainage' ? ' s' : ' reps' }).n++; });
+    $('jour').innerHTML = `<b>${esc(p.jour)}</b> · charge ${p.pct} % de tes records<br>` + Object.entries(g).map(([k, v]) => `${esc(k)} : ${v.n} × ${v.c}${v.u}`).join('<br>');
+  } else if (p.type === 'repos') $('jour').textContent = 'Jour de repos : portes et raids ouverts.';
+  else if (p.type === 'fait') $('jour').textContent = 'Séance du jour terminée.';
+  else $('jour').innerHTML = `<b>${esc(p.jour)}</b> : trois tests au maximum, avec repos de 2 à 3 minutes.`;
+
+  $('annee').innerHTML = d.annee.map(b => `<div class="row bl ${e.tests > 0 && b.bloc === e.bloc ? 'cur' : ''}" style="display:block">
+    <b>Bloc ${b.bloc}</b> · semaines ${b.semaines[0]} à ${b.semaines[1]} · <b>${esc(b.phase)}</b> · ${b.series} séries<br>
+    <span class="sm">Charges : ${b.charges[0]} %, ${b.charges[1]} %, ${b.charges[2]} %, puis semaine allégée ${b.charges[3]} % et épreuve des records.<br>${esc(b.note)}</span></div>`).join('');
+});
+</script></body></html>

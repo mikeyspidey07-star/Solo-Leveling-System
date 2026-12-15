@@ -12,3 +12,6 @@ function palierDe(int $lvl): int {
     foreach (PALIERS as $t => [$a, $b]) if ($lvl >= $a && $lvl <= $b) return $t;
     return 13;
 }
+// Niveau maximum selon le rang validé par une épreuve (E, D, C, B, A, S)
+const PLAFOND_NIVEAU = [4, 9, 19, 34, 49, 99999];
+const NOMS_RANG = ['E', 'D', 'C', 'B', 'A', 'S'];

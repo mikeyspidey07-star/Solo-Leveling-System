@@ -10,6 +10,7 @@ body{background:#050b14;color:#e2e8f0;font-family:'Courier New',monospace;displa
 .box{width:100%;max-width:760px;background:rgba(10,15,30,.95);border:2px solid #3b82f6;box-shadow:0 0 30px rgba(59,130,246,.5);border-radius:12px;padding:20px;text-align:center;align-self:flex-start}
 .alert{color:#60a5fa;font-weight:bold;letter-spacing:2px;font-size:.85rem;margin-bottom:6px}
 h1{font-size:1.3rem;color:#fff;text-shadow:0 0 10px #3b82f6;margin-bottom:14px}
+.info{background:rgba(30,58,138,.25);border:1px dashed #3b82f6;border-radius:8px;padding:10px;font-size:.8rem;margin-bottom:12px;text-align:left;line-height:1.5}
 .grid{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
 @media(max-width:640px){.grid{grid-template-columns:1fr}}
 .vid{position:relative;aspect-ratio:4/3;background:#000;border:1px solid #1e40af;border-radius:8px;overflow:hidden}
@@ -22,15 +23,13 @@ video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;t
 .log.good{color:#34d399;border-color:#10b981}.log.bad{color:#f87171;border-color:#ef4444}
 .btn{background:linear-gradient(135deg,#1e40af,#3b82f6);color:#fff;border:none;padding:11px;font-size:.95rem;font-weight:bold;font-family:inherit;border-radius:6px;cursor:pointer;width:100%;margin-top:8px}
 .btn:disabled{opacity:.4;cursor:not-allowed}.ok{background:linear-gradient(135deg,#059669,#10b981)}.no{background:linear-gradient(135deg,#b91c1c,#ef4444)}.back{background:#374151}
-#modal{display:none;position:fixed;inset:0;background:rgba(2,6,23,.95);justify-content:center;align-items:center;z-index:9;padding:20px}
-.mc{background:#090d16;border:2px solid #ef4444;border-radius:12px;padding:25px;max-width:480px;width:100%;box-shadow:0 0 30px rgba(239,68,68,.6)}
-.mt{color:#ef4444;font-weight:bold;margin-bottom:12px}.mx{font-size:.85rem;color:#cbd5e1;margin-bottom:10px;line-height:1.6}
 </style>
 </head>
 <body>
 <div class="box">
   <p class="alert" id="title">[MISSIONS QUOTIDIENNES DU SYSTÈME]</p>
-  <h1>Protocoles d'Entraînement</h1>
+  <h1 id="h1">Protocoles d'Entraînement</h1>
+  <div class="info" id="info">Chargement...</div>
   <div id="main">
     <div class="grid">
       <div class="vid"><video id="video" playsinline muted></video><canvas id="canvas"></canvas></div>
@@ -39,26 +38,22 @@ video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;t
     <div class="cnt" id="prog">-</div>
     <div class="log" id="log">Active la caméra, place-toi de profil, corps entier visible.</div>
     <button class="btn" id="mainBtn">Activer la caméra</button>
+    <button class="btn no" id="stopBtn" style="display:none">Terminer cette série maintenant</button>
     <button class="btn ok" id="validateBtn" disabled>Valider la Quête Quotidienne</button>
   </div>
+  <button class="btn back" onclick="location.href='programme.html'">📅 Programme de l'année</button>
   <button class="btn back" onclick="location.href='menu.html'"><- Retour au Menu</button>
 </div>
-
-<div id="modal"><div class="mc">
-  <div class="mt">⚠️ [ALERTE DU SYSTÈME] - QUÊTE BONUS</div>
-  <div class="mx" id="bonusTxt"></div>
-  <button class="btn ok" id="bAcc">ACCEPTER</button>
-  <button class="btn no" id="bRef">REFUSER</button>
-</div></div>
 
 <script type="module">
 import {PoseLandmarker,FilesetResolver,DrawingUtils} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const $=id=>document.getElementById(id);
 const video=$("video"),canvas=$("canvas"),ctx=canvas.getContext("2d");
-const mainBtn=$("mainBtn"),validateBtn=$("validateBtn");
+const mainBtn=$("mainBtn"),stopBtn=$("stopBtn"),validateBtn=$("validateBtn");
+const LIM={pompes:100,squats:150,plank:180};
 
-let steps=[],cur=0,active=false,landmarker=null,running=false,lastT=-1,lastNow=0,lastMsg="";
-let count=0,phase="up",reached=false,formOk=true,badMsg="",bonusMode=false,bonusExo="",started=false;
+let plan=null,steps=[],cur=0,active=false,landmarker=null,running=false,lastT=-1,lastNow=0,lastMsg="";
+let count=0,phase="up",reached=false,formOk=true,badMsg="",started=false,tDown=0;
 
 const say=(m,t="")=>{if(m===lastMsg)return;lastMsg=m;$("log").textContent=m;$("log").className="log "+t};
 const pt=l=>({x:l.x*video.videoWidth,y:l.y*video.videoHeight});
@@ -69,45 +64,31 @@ const SIDES=[[11,13,15,23,25,27],[12,14,16,24,26,28]];
 const pick=lm=>{const f=ids=>ids.reduce((s,i)=>s+(lm[i].visibility||0),0);return f(SIDES[0])>=f(SIDES[1])?SIDES[0]:SIDES[1]};
 const resetRep=()=>{phase="up";reached=false;formOk=true;badMsg=""};
 
-// ---------- Construction des séries (jour et repos viennent du serveur) ----------
 function build(p){
-  const now=new Date(),start=new Date(p.created_at.replace(" ","T"));
-  const month=Math.max(1,(now.getFullYear()-start.getFullYear())*12+now.getMonth()-start.getMonth()+1);
-  const mult=1+(month-1)*.2,d=p.jour;
-  if(p.repos){
-    $("title").textContent="[JOUR DE REPOS DU SYSTÈME]";
-    $("main").innerHTML='<p style="color:#34d399;font-weight:bold;margin:20px 0">💤 JOUR DE REPOS : les portes de donjon sont ouvertes 🚪</p><button class="btn" onclick="location.href=\'dungeons.html\'">🚪 Aller aux Portes</button>';
-    return false;
-  }
-  let bp=10,bs=20,n1="Pompes";
-  if(d===1){bp=15;bs=15}else if(d===3){bp=15;bs=30}
-  else if(d===4){n1="Pompes Diamant"}else if(d===6){n1="Pompes Lentes";bp=10;bs=35}
-  bonusExo=n1;
-  const rp=Math.round(bp*mult),rs=Math.round(bs*mult),plankSec=(3+month-1)*60;
-  for(let i=1;i<=2;i++)steps.push({type:"pompes",target:rp,label:`${n1} - Série ${i}/2 : ${rp} reps`});
-  for(let i=1;i<=2;i++)steps.push({type:"plank",target:plankSec,t:0,label:`Gainage - Série ${i}/2 : ${plankSec/60} min`});
-  for(let i=1;i<=2;i++)steps.push({type:"squats",target:rs,label:`Squats sautés - Série ${i}/2 : ${rs} reps`});
-  return true;
+  plan=p;
+  steps=p.series.map(s=>({type:s.exo==="gainage"?"plank":s.exo,target:s.cible,max:!!s.max,tempo:!!s.tempo,t:0,
+    label:s.max?s.label:`${s.label} → ${s.cible}${s.exo==="gainage"?" s":" reps"}`}));
 }
-
 function render(){
   $("steps").innerHTML=steps.map((s,i)=>{
     const c=s.done?"done":i===cur?"cur":"lock";
-    return `<div class="st ${c}">${s.done?"✔":i===cur?"▶":"🔒"} ${s.label}</div>`}).join("");
+    return `<div class="st ${c}">${s.done?"✔":i===cur?"▶":"🔒"} ${s.label}${s.done&&s.max?` (${s.res})`:""}</div>`}).join("");
   const s=steps[cur];
-  $("prog").textContent=!s||s.done?"-":s.type==="plank"?`${Math.floor(s.t)} / ${s.target} s`:`${count} / ${s.target}`;
+  $("prog").textContent=!s||s.done?"-":s.type==="plank"?`${Math.floor(s.t)} / ${s.max?"max":s.target} s`:`${count} / ${s.max?"max":s.target}`;
 }
 
-// ---------- Machine à états d'une répétition ----------
 function handleRep(v,down,up,ok,bad,shallow,s){
-  if(phase==="up"&&v<up-15){phase="down";reached=false;formOk=true;badMsg=""}
+  if(phase==="up"&&v<up-15){phase="down";reached=false;formOk=true;badMsg="";tDown=performance.now()}
   if(phase==="down"){
     if(v<down)reached=true;
     if(!ok){formOk=false;badMsg=bad}
     if(v>up){
       phase="up";
-      if(reached&&formOk){count++;say(`✔ Répétition validée (${count})`,"good");if(count>=s.target)finish()}
-      else say("✘ Refusée : "+(!reached?shallow:badMsg),"bad");
+      if(s.tempo&&performance.now()-tDown<2200){say("✘ Refusée : trop rapide, descends en 3 secondes.","bad");return}
+      if(reached&&formOk){
+        count++;say(`✔ Répétition validée (${count})`,"good");
+        if((!s.max&&count>=s.target)||(s.max&&count>=LIM[s.type]))finish();
+      }else say("✘ Refusée : "+(!reached?shallow:badMsg),"bad");
     }
   }
 }
@@ -125,7 +106,7 @@ function analyse(lm,dt){
     const body=smB(angle(sh,h,a)),tilt=Math.abs(Math.atan2(h.y-sh.y,h.x-sh.x)*180/Math.PI),horiz=Math.min(tilt,180-tilt);
     if(horiz>35){resetRep();say("Mets-toi en position (corps à l'horizontale).");return}
     if(s.type==="plank"){
-      if(body>=160){s.t+=dt;say("Bien gainé, continue !","good");if(s.t>=s.target)finish()}
+      if(body>=160){s.t+=dt;say("Bien gainé, continue !","good");if((!s.max&&s.t>=s.target)||(s.max&&s.t>=LIM.plank))finish()}
       else say("Bassin mal aligné : le chrono est en pause.","bad");
     }else handleRep(smA(angle(sh,e,w)),90,155,body>=160,"corps mal gainé, aligne épaules-hanches-chevilles.","descends plus bas (coudes sous 90°).",s);
   }
@@ -133,16 +114,18 @@ function analyse(lm,dt){
 }
 
 function finish(){
-  steps[cur].done=true;active=false;count=0;resetRep();
+  const s=steps[cur];
+  s.res=s.type==="plank"?Math.floor(s.t):count;
+  s.done=true;active=false;count=0;resetRep();stopBtn.style.display="none";
   const last=cur>=steps.length-1;
   if(!last)cur++;
   render();
   if(last){
-    say(bonusMode?"🏆 Série bonus terminée !":"🏆 Toutes les séries sont validées !","good");
+    say("🏆 Toutes les séries sont terminées !","good");
     validateBtn.disabled=false;mainBtn.disabled=true;
-    if(bonusMode)validateBtn.textContent="Valider la Quête Bonus";
+    validateBtn.textContent=plan.type==="seance"?"Valider la Quête Quotidienne":"Valider mes résultats";
   }else{
-    say("✔ Série validée ! Repose-toi puis lance la suivante.","good");
+    say(`✔ Série terminée ! Repose-toi ${s.max?"2 à 3 minutes":"1 à 2 minutes"} puis lance la suivante.`,"good");
     mainBtn.disabled=false;mainBtn.textContent="Commencer : "+steps[cur].label;
   }
 }
@@ -164,8 +147,7 @@ function loop(){
   requestAnimationFrame(loop);
 }
 
-// ---------- Serveur (MySQL) ----------
-const send=mode=>fetch("api_Quetes.php",{method:"POST",body:new URLSearchParams({mode})})
+const send=(mode,extra={})=>fetch("api_Quetes.php",{method:"POST",body:new URLSearchParams({mode,...extra})})
   .then(r=>{if(r.status===401){location.href="index.php";throw 0}return r.json()});
 
 mainBtn.onclick=async()=>{
@@ -184,41 +166,52 @@ mainBtn.onclick=async()=>{
     if(n>0){say(`Prépare-toi... ${n}`);n--;}
     else{
       clearInterval(t);
-      if(cur===0&&!started){started=true;send("start")}   // le serveur démarre son chrono
-      count=0;resetRep();active=true;lastNow=performance.now();say("GO ! "+steps[cur].label);mainBtn.textContent="Série en cours...";
+      if(!started){started=true;send("start")}
+      count=0;resetRep();active=true;lastNow=performance.now();
+      stopBtn.style.display=steps[cur].max?"block":"none";
+      say("GO ! "+steps[cur].label);mainBtn.textContent="Série en cours...";
     }
   },1000);
 };
+stopBtn.onclick=()=>{if(active)finish()};
 
 const done=res=>{
   if(res.error){alert("[SYSTÈME] "+res.error);return}
-  alert((res.penalty?"❌ [PÉNALITÉ] Refus de la quête bonus. -2 STR et -2 END !\n":"")
-    +`Quête validée ! +${res.xp} XP, +${res.gold} Or, +${res.keys} 🔑, +${res.stat} STR/END/AGI.`
-    +(res.levelUps?`\n👑 LEVEL UP ! +${res.levelUps} niveau(x)`:""));
-  location.href="stats.html";
+  let m=`Quête validée ! +${res.xp} XP, +${res.gold} Or, +${res.keys} 🔑, +${res.stat} STR/END/AGI.`;
+  if(res.levelUps)m+=`\n👑 LEVEL UP ! +${res.levelUps} niveau(x)`;
+  if(res.bloque)m+="\n🔒 Niveau bloqué par ton rang : réussis une épreuve des records pour le débloquer.";
+  if(res.records)m+=`\n📊 Records : ${res.records.pompes} pompes, ${res.records.gainage} s de gainage, ${res.records.squats} squats.`;
+  if(res.promu&&res.promu.length)m+=`\n🏅 RANG VALIDÉ : [${res.promu[res.promu.length-1]}] !`;
+  alert(m);location.href="programme.html";
 };
-
 validateBtn.onclick=()=>{
-  if(bonusMode)return send("bonus").then(done);
-  send("normal").then(r=>{
-    if(!r.bonus_offer)return done(r);
-    $("bonusTxt").textContent=`"Une surcharge inattendue est détectée. Accepte une série bonus de ${steps[0].target*2} ${bonusExo} (intensité doublée) pour des récompenses doublées."`;
-    $("modal").style.display="flex";
-  });
+  if(plan.type==="seance")return send("normal").then(done);
+  const r={pompes:0,gainage:0,squats:0};
+  steps.forEach(s=>{r[s.type==="plank"?"gainage":s.type]=s.res||0});
+  send("test",r).then(done);
 };
-$("bAcc").onclick=()=>send("accept").then(r=>{
-  if(r.error){alert(r.error);return}
-  $("modal").style.display="none";bonusMode=true;
-  const t=steps[0].target*2;
-  steps.push({type:"pompes",target:t,label:`BONUS - ${bonusExo} : ${t} reps`});
-  cur=steps.length-1;validateBtn.disabled=true;validateBtn.textContent="Quête Bonus en cours...";
-  mainBtn.disabled=false;mainBtn.textContent="Commencer : "+steps[cur].label;render();
-});
-$("bRef").onclick=()=>{$("modal").style.display="none";send("refuse").then(done)};
 
 // ---------- Démarrage ----------
-fetch("api_Joueur.php").then(r=>{if(r.status===401){location.href="index.php";return}return r.json()})
-  .then(p=>{if(p&&build(p))render()});
+fetch("api_Programme.php").then(r=>{if(r.status===401){location.href="index.php";return}return r.json()}).then(d=>{
+  if(!d)return;
+  const p=d.plan,e=d.etat;
+  const pos=e.tests===0?"Première séance : évaluation de départ":`Bloc ${e.bloc} · semaine ${e.semaine}/4 · phase ${e.phase}`;
+  const cap=d.plafond>=999?"illimité":d.plafond;
+  $("info").innerHTML=`<b>${p.jour}</b><br>${pos}<br>Rang validé [${d.rang_valide}] · niveau maximum ${cap} (niveau actuel ${d.niveau})`;
+  if(p.type==="repos"){
+    $("title").textContent="[JOUR DE REPOS DU SYSTÈME]";
+    $("main").innerHTML='<p style="color:#34d399;font-weight:bold;margin:20px 0">💤 JOUR DE REPOS : les portes de donjon sont ouvertes 🚪</p><button class="btn" onclick="location.href=\'portes.html\'">🚪 Aller aux Portes & Raids</button>';
+    return;
+  }
+  if(p.type==="fait"){
+    $("title").textContent="[QUÊTE VALIDÉE]";
+    $("main").innerHTML='<p style="color:#34d399;font-weight:bold;margin:20px 0">✅ Ta séance du jour est terminée. Récupère bien.</p>';
+    return;
+  }
+  build(p);render();
+  if(p.type==="seance")$("info").innerHTML+=`<br>Charge du jour : ${p.pct} % de tes records. Échauffe-toi 5 minutes avant (cercles de bras, squats lents).`;
+  else $("info").innerHTML+="<br>Donne ton maximum avec une forme stricte. Repose-toi 2 à 3 minutes entre les trois tests. Termine chaque test avec le bouton rouge quand tu ne peux plus continuer.";
+});
 </script>
 </body>
 </html>

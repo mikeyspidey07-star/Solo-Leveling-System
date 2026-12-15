@@ -1,69 +1,72 @@
 <?php
-require 'config.php';
-require_once 'events.php';
-header('Content-Type: application/json');
+require 'combat_lib.php';
+require_once 'programme.php';
+header('Content-Type: application/json; charset=utf-8');
+set_exception_handler(function ($e) {
+    http_response_code(500);
+    echo json_encode(['error' => $e->getMessage()], JSON_INVALID_UTF8_SUBSTITUTE);
+});
 needLogin();
 
-function rep(array $a, int $c = 200) { http_response_code($c); echo json_encode($a); exit; }
-
-function recompenser(PDO $pdo, array $p, bool $bonus, bool $penalty = false) {
-    $xp = $bonus ? 180 : 90; $st = $bonus ? 4 : 2; $gold = $bonus ? 50 : 20; $cles = $bonus ? 2 : 1;
-    $p['xp'] += $xp; $lv = 0;
-    while ($p['xp'] >= $p['max_xp']) { $p['xp'] -= $p['max_xp']; $p['level']++; $p['max_xp'] += 50; $lv++; }
+function cloturer(PDO $pdo, int $id, int $xp, int $gold, int $cles, string $evt, array $extra = []): void {
     $today = date('Y-m-d');
-    $u = $pdo->prepare("UPDATE players SET xp=?, level=?, max_xp=?, gold=gold+?, dungeon_keys=dungeon_keys+?,
-                        str=str+?, endurance=endurance+?, agility=agility+?,
-                        last_quest=?, quest_start=NULL, bonus_offer=0, bonus_at=NULL
+    $u = $pdo->prepare("UPDATE players SET last_quest=?, quest_start=NULL, dungeon_keys=dungeon_keys+?, str=str+1, endurance=endurance+1, agility=agility+1
                         WHERE id=? AND (last_quest IS NULL OR last_quest<>?)");
-    $u->execute([$p['xp'], $p['level'], $p['max_xp'], $gold, $cles, $st, $st, $st, $today, $p['id'], $today]);
+    $u->execute([$today, $cles, $id, $today]);
     if (!$u->rowCount()) rep(['error' => "Déjà validée aujourd'hui"], 409);
-    ajouterEvenement($pdo, (int)$p['id'], $bonus ? 'quete_bonus' : 'quete');
-    rep(['ok' => true, 'xp' => $xp, 'gold' => $gold, 'keys' => $cles, 'stat' => $st, 'levelUps' => $lv, 'penalty' => $penalty]);
+    $r = appliquerXp($pdo, $id, $xp, $gold);
+    ajouterEvenement($pdo, $id, $evt);
+    rep(['ok' => true, 'xp' => $xp, 'gold' => $gold, 'keys' => $cles, 'stat' => 1, 'levelUps' => $r['levelUps'], 'bloque' => $r['bloque']] + $extra);
 }
-
-if (!estJourEntrainement())
-    rep(['error' => "Jour de repos : la quête est fermée, les portes de donjon sont ouvertes."], 403);
 
 $id = (int)$_SESSION['pid'];
 $mode = $_POST['mode'] ?? '';
-$s = $pdo->prepare("SELECT * FROM players WHERE id=?");
-$s->execute([$id]);
-$p = $s->fetch();
+$s = $pdo->prepare("SELECT * FROM players WHERE id=?"); $s->execute([$id]); $p = $s->fetch();
 
+if (!estJourEntrainement()) rep(['error' => "Jour de repos : la quête est fermée, les portes de donjon sont ouvertes."], 403);
 if ($p['last_quest'] === date('Y-m-d')) rep(['error' => "Déjà validée aujourd'hui"], 409);
 
-$t0 = strtotime($p['created_at']);
-$month = max(1, (date('Y') - date('Y', $t0)) * 12 + date('n') - date('n', $t0) + 1);
-$minSec = 2 * (2 + $month) * 60;   // durée des 2 séries de gainage
+$plan = planDuJour($p, recordsDe($pdo, $id));
+$today = date('Y-m-d');
 
 switch ($mode) {
     case 'start':
-        $pdo->prepare("UPDATE players SET quest_start=?, bonus_offer=0, bonus_at=NULL WHERE id=?")->execute([time(), $id]);
+        $pdo->prepare("UPDATE players SET quest_start=? WHERE id=?")->execute([time(), $id]);
         rep(['ok' => true]);
 
     case 'normal':
-        if (!$p['quest_start'] || time() - $p['quest_start'] < $minSec)
-            rep(['error' => 'Quête trop rapide : termine toutes les séries.'], 403);
-        if ($p['bonus_offer'] || random_int(1, 100) <= 40) {
-            $pdo->prepare("UPDATE players SET bonus_offer=1 WHERE id=?")->execute([$id]);
-            rep(['bonus_offer' => true]);
+        if ($plan['type'] !== 'seance') rep(['error' => "Aujourd'hui, c'est une épreuve des records : valide tes résultats."], 403);
+        if (!$p['quest_start'] || time() - (int)$p['quest_start'] < $plan['minSec']) rep(['error' => 'Quête trop rapide : termine toutes les séries.'], 403);
+        cloturer($pdo, $id, 90, 20, 1, 'quete');
+
+    case 'test':
+        if (!in_array($plan['type'], ['eval', 'test'], true)) rep(['error' => "Ce n'est pas un jour d'épreuve."], 403);
+        if (!$p['quest_start']) rep(['error' => 'Épreuve non démarrée.'], 403);
+        $res = ['pompes' => max(0, (int)($_POST['pompes'] ?? 0)), 'gainage' => max(0, (int)($_POST['gainage'] ?? 0)), 'squats' => max(0, (int)($_POST['squats'] ?? 0))];
+        $o = $pdo->prepare("SELECT exo, best FROM records WHERE player_id=?"); $o->execute([$id]); $old = $o->fetchAll(PDO::FETCH_KEY_PAIR);
+        foreach ($res as $e => $v) {
+            $max = isset($old[$e]) ? min(REC_MAX[$e], (int)round($old[$e] * 1.6) + 5) : REC_MAX[$e];
+            if ($v > $max) rep(['error' => "Résultat invalide pour $e."], 400);
         }
-        recompenser($pdo, $p, false);
+        $minSec = (int)round(($res['pompes'] * .8 + $res['squats'] * .9 + $res['gainage']) * .7);
+        if (time() - (int)$p['quest_start'] < $minSec) rep(['error' => 'Épreuve trop rapide : résultats refusés.'], 403);
 
-    case 'accept':
-        if (!$p['bonus_offer']) rep(['error' => 'Aucune quête bonus proposée.'], 403);
-        $pdo->prepare("UPDATE players SET bonus_at=? WHERE id=?")->execute([time(), $id]);
-        rep(['ok' => true]);
+        foreach ($res as $e => $v) {
+            if ($v <= 0) continue;
+            $new = isset($old[$e]) ? max($v, (int)round($old[$e] * .9)) : $v;       // un mauvais jour ne fait pas trop reculer
+            $pdo->prepare("REPLACE INTO records(player_id, exo, best, updated) VALUES(?,?,?,?)")->execute([$id, $e, $new, $today]);
+        }
+        $pdo->prepare("UPDATE players SET prog_test=?, prog_nb=prog_nb+1 WHERE id=?")->execute([$today, $id]);
 
-    case 'refuse':
-        if (!$p['bonus_offer']) rep(['error' => 'Aucune quête bonus proposée.'], 403);
-        $pdo->prepare("UPDATE players SET str=GREATEST(5,str-2), endurance=GREATEST(5,endurance-2) WHERE id=?")->execute([$id]);
-        recompenser($pdo, $p, false, true);
-
-    case 'bonus':
-        if (!$p['bonus_offer'] || !$p['bonus_at'] || time() - $p['bonus_at'] < 20)
-            rep(['error' => 'Quête bonus non effectuée.'], 403);
-        recompenser($pdo, $p, true);
+        $rec = recordsDe($pdo, $id); $rang = (int)$p['rang_valide']; $promu = [];
+        while ($rang < 5 && $rec['pompes'] >= TEST_RANG[$rang + 1][0] && $rec['gainage'] >= TEST_RANG[$rang + 1][1] && $rec['squats'] >= TEST_RANG[$rang + 1][2]) {
+            $rang++; $promu[] = NOMS_RANG[$rang];
+        }
+        if ($promu) {
+            $pdo->prepare("UPDATE players SET rang_valide=? WHERE id=?")->execute([$rang, $id]);
+            notifLien($pdo, $id, "🏅 Rang [" . NOMS_RANG[$rang] . "] validé par l'épreuve des records ! Ton niveau n'est plus bloqué.", 'programme.html');
+        }
+        cloturer($pdo, $id, 150, 40, 2, 'quete_bonus', ['records' => $rec, 'promu' => $promu]);
 
     default:
         rep(['error' => 'Mode inconnu.'], 400);
