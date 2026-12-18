@@ -28,6 +28,7 @@
       <div class="sm" id="etage"></div><div class="hp"><i id="bhp"></i></div><span id="bt" class="sm"></span></div>
   </div>
   <div class="log" id="note" style="display:none"></div>
+  <div class="log" id="bonus" style="display:none;text-align:left"></div>
   <div class="log" id="actives" style="display:none"></div>
   <div class="log" id="next">...</div>
   <div class="vid" id="vidbox" style="display:none"><video id="video" playsinline muted></video><canvas id="canvas"></canvas></div>
@@ -69,6 +70,7 @@ const add = m => { lastMsg = ''; $('log').innerHTML = m + '<br>' + ($('log').dat
 const fl = (el, t, c) => { const s = document.createElement('span'); s.className = 'fl'; s.textContent = t; s.style.color = c; el.appendChild(s); setTimeout(() => s.remove(), 1000); };
 const setBtns = on => ['a1', 'a2', 'a3', 'a4', 'fuite'].forEach(i => $(i).disabled = !on);
 const TYPE = { attaque: '⚔️ assaut', garde: '🛡️ bouclier', mixte: '⚖️ mixte' };
+const GR = ['Normal', 'Élite', 'Chevalier', 'Général', 'Maréchal'];
 
 // ---------- Détection de pose ----------
 const pt = l => ({ x: l.x * video.videoWidth, y: l.y * video.videoHeight });
@@ -153,6 +155,19 @@ function draw() {
   $('note').style.display = D.note ? 'block' : 'none'; $('note').textContent = D.note ? '⚠️ ' + D.note : '';
   $('actives').style.display = D.actives.length ? 'block' : 'none';
   $('actives').innerHTML = D.actives.map(o => `👤 <b>${esc(o.nom)}</b> (${TYPE[o.type]}) : encore ${o.tours} tour(s)`).join('<br>');
+    const B = D.bonus || {}, tags = [];
+  if (B.pompes) tags.push(`💪 pompes −${B.pompes} %`);
+  if (B.gainage) tags.push(`🧘 gainage −${B.gainage} %`);
+  if (B.squats) tags.push(`🦵 squats −${B.squats} %`);
+  if (B.dmg) tags.push(`⚔️ dégâts +${B.dmg} %`);
+  if (B.res) tags.push(`🛡️ dégâts reçus −${B.res} %`);
+  if (B.xp) tags.push(`✨ XP +${B.xp} %`);
+  if (B.or) tags.push(`🪙 Or +${B.or} %`);
+  if (B.second) tags.push('📿 2e chance');
+  const eqTxt = (D.equip && D.equip.length) ? '<br>🎒 ' + D.equip.map(esc).join(' · ') : '';
+  const omTxt = D.ombre_active ? `<br>⭐ Ombre active : <b>${esc(D.ombre_active.nom)}</b> (${GR[D.ombre_active.grade]}) : ${esc(D.ombre_active.effet)}` : '';
+  $('bonus').style.display = (tags.length || eqTxt || omTxt) ? 'block' : 'none';
+  $('bonus').innerHTML = '<b>Bonus actifs</b> : ' + (tags.join(' · ') || 'aucun') + eqTxt + omTxt;
   const coup = Math.max(1, e.next - Math.floor(D.joueur.endurance / 4));
   $('next').textContent = `⚠️ ${D.boss.nom} prépare un coup d’environ ${coup} PV. ` + (raid ? 'Soigne-toi ou invoque une ombre-bouclier.' : 'Esquive-le au gainage !');
   $('a1').textContent = `💪 Attaque : ${n.attaque.n} pompes${f(n.attaque)}`;
