@@ -41,4 +41,5 @@ fetch('api_Classement.php').then(r => { if (r.status === 401) { location.href = 
 
   $('gen').innerHTML = d.general.map((x, i) => ligne(i, x.name, `<b>Niv. ${x.level}</b>`, false)).join('');
 });
-</script></body></html>
+</script><script src="titres.js"></script>
+</body></html>

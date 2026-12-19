@@ -60,6 +60,6 @@ if (!$joueur) { session_destroy(); header('Location: index.php'); exit; }
         fetch('api_Notifications.php').then(r => r.json()).then(d => {
             if (d && d.badge > 0) { const b = document.getElementById('badge'); b.textContent = d.badge; b.style.display = 'inline'; }
         }).catch(() => {});
-    </script>
+    </script><script src="titres.js"></script>
 </body>
 </html>
