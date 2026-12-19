@@ -5,6 +5,7 @@ require_once __DIR__ . '/items.php';
 require_once __DIR__ . '/raids.php';
 require_once __DIR__ . '/events.php';
 require_once __DIR__ . '/notify.php';
+require_once __DIR__ . '/primes.php';
 
 const REPS_MAX_JOUR = 80;
 const BASE_PORTE = ['attaque'=>['pompes',4], 'esquive'=>['gainage',10], 'soin'=>['squats',5]];
