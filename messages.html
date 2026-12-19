@@ -2,98 +2,138 @@
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Messagerie</title><link rel="stylesheet" href="theme.css">
 <style>
-.tabs{display:flex;gap:6px;margin:10px 0}.tab{flex:1;background:#1e3a8a;color:#fff;border:0;padding:9px;border-radius:6px;font:inherit;font-weight:bold;cursor:pointer}
-.tab.on{background:#3b82f6;box-shadow:0 0 12px #3b82f6}
-.dot{display:none;width:10px;height:10px;border-radius:50%;background:#ef4444;box-shadow:0 0 6px #ef4444;margin-left:6px;vertical-align:middle}
-.bdg{background:#ef4444;color:#fff;border-radius:9px;padding:0 6px;font-size:.7rem;margin-left:6px}
-#chat{height:300px;overflow:auto;background:#020617;border:1px solid #1e40af;border-radius:8px;padding:8px;text-align:left;margin:8px 0}
-.m{margin-bottom:8px;font-size:.85rem;word-break:break-word}.m b{color:#60a5fa}.m.moi b{color:#fbbf24}.m small{color:#64748b}
-.conv{display:inline-block;margin:2px}.sm{color:#94a3b8;font-size:.75rem}
-.send{display:flex;gap:6px}.send input{margin:0;flex:1}.send .btn{margin:0}
-#emo{display:none;flex-wrap:wrap;gap:4px;background:#020617;border:1px solid #1e40af;border-radius:8px;padding:6px;margin-bottom:6px}
+.box{max-width:1000px}
+.app{display:grid;grid-template-columns:30% 1fr;gap:10px;height:72vh;min-height:430px;margin:10px 0}
+.pane{border:1px solid #1e40af;border-radius:10px;background:#080c18;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.left input{margin:8px;width:calc(100% - 16px)}
+.list{overflow:auto;flex:1}
+.it{display:flex;gap:8px;align-items:center;padding:9px 10px;border-bottom:1px solid #0f1b3d;cursor:pointer;text-align:left}
+.it:hover,.it.sel{background:#0f1f4a}
+.av{flex:0 0 36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#1d4ed8,#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:bold}
+.mid{flex:1;min-width:0}.nm{font-weight:bold;font-size:.88rem;display:flex;justify-content:space-between;gap:6px}
+.pv{color:#94a3b8;font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm{color:#64748b;font-size:.7rem;font-weight:normal}
+.bdg{background:#ef4444;color:#fff;border-radius:10px;padding:0 7px;font-size:.7rem;box-shadow:0 0 6px #ef4444}
+.head{display:flex;align-items:center;gap:8px;padding:10px;border-bottom:1px solid #0f1b3d;font-weight:bold}
+.head .retour{display:none;margin:0;padding:6px 10px}
+#chat{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column}
+.bulle{max-width:78%;padding:7px 11px;border-radius:14px;margin:3px 0;word-break:break-word;font-size:.85rem;text-align:left;line-height:1.35}
+.bulle small{display:block;color:#bfdbfe99;font-size:.65rem;margin-top:2px;text-align:right}
+.moi{align-self:flex-end;background:linear-gradient(135deg,#1d4ed8,#3b82f6);border-bottom-right-radius:3px;box-shadow:0 0 8px #3b82f655}
+.autre{align-self:flex-start;background:#1e293b;border-bottom-left-radius:3px}
+.autre b{display:block;color:#60a5fa;font-size:.72rem}
+.jour{align-self:center;color:#64748b;font-size:.7rem;margin:8px 0}
+.vide{margin:auto;color:#64748b;text-align:center;font-size:.85rem}
+#emo{display:none;flex-wrap:wrap;gap:4px;padding:6px;border-top:1px solid #0f1b3d}
 #emo button{background:none;border:0;font-size:1.3rem;cursor:pointer}
+.send{display:flex;gap:6px;padding:8px;border-top:1px solid #0f1b3d}.send input{margin:0;flex:1}.send .btn{margin:0}
+.sm{color:#94a3b8;font-size:.75rem}
+@media(max-width:700px){
+  .app{grid-template-columns:1fr;height:78vh}
+  .app .right{display:none}.app.chat .left{display:none}.app.chat .right{display:flex}
+  .head .retour{display:inline-block}
+}
 </style></head>
 <body><div class="box">
   <p class="alert">[MESSAGERIE DES CHASSEURS]</p><h1>✉️ Messagerie</h1>
-  <div class="tabs">
-    <button class="tab" data-m="guilde">🏰 Guilde<i class="dot" id="dg"></i></button>
-    <button class="tab" data-m="prive">💬 Privé<i class="dot" id="dp"></i></button>
+  <div class="app" id="app">
+    <div class="pane left">
+      <input id="q" placeholder="🔎 Rechercher un chasseur">
+      <div class="list" id="liste">Chargement...</div>
+    </div>
+    <div class="pane right">
+      <div class="head"><button class="btn back retour" id="retour">←</button><span id="titre">Choisis une conversation</span></div>
+      <div id="chat"><div class="vide">Sélectionne une conversation à gauche<br>ou cherche un chasseur.</div></div>
+      <div id="emo"></div>
+      <div class="send">
+        <button class="btn back" id="emoBtn">😀</button>
+        <input id="txt" maxlength="300" placeholder="Ton message...">
+        <button class="btn" id="env">Envoyer</button>
+      </div>
+      <p class="sm" id="info" style="padding:0 10px 6px"></p>
+    </div>
   </div>
-  <div id="prive" style="display:none">
-    <select id="sel"><option value="">— Choisir un chasseur —</option></select>
-    <div id="convs" class="sm"></div>
-  </div>
-  <p class="sm" id="titre"></p>
-  <div id="chat">Chargement...</div>
-  <div id="emo"></div>
-  <div class="send">
-    <button class="btn back" id="emoBtn" title="Emojis">😀</button>
-    <input id="txt" maxlength="300" placeholder="Ton message (300 caractères max)">
-    <button class="btn" id="env">Envoyer</button>
-  </div>
-  <p class="sm" id="info"></p>
   <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
 </div>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const EMO = ['😀','😂','😅','😎','😍','🤔','😡','😭','😴','👍','👎','👏','🙏','💪','🔥','⚔️','🛡️','👑','💀','🏆','🥇','🥈','🥉','🎯','🚪','🔑','💎','⭐','❤️','🎉','🤝','👀','💯','✅','❌','⚡','🏋️','🧘','🦵','🐉'];
-const params = new URLSearchParams(location.search);
-let avec = params.get('avec') || '';
-let mode = avec ? 'prive' : 'guilde', cle = '';
+let cible = null, L = null, tous = [], sig = '', tListe = 0;
+const aujourdhui = () => new Date().toISOString().slice(0, 10);
+const heure = s => s.slice(0, 10) === aujourdhui() ? s.slice(11, 16) : s.slice(8, 10) + '/' + s.slice(5, 7);
+const cut = s => s.length > 34 ? s.slice(0, 34) + '…' : s;
+const api = (qs, body) => fetch('api_Messages.php' + qs, body ? { method: 'POST', body: new URLSearchParams(body) } : {})
+  .then(r => { if (r.status === 401) { location.href = 'index.php'; throw 0; } return r.json(); });
 
-function pastilles(n) {
-  $('dg').style.display = n.guilde > 0 && mode !== 'guilde' ? 'inline-block' : 'none';
-  $('dp').style.display = n.prive > 0 && mode !== 'prive' ? 'inline-block' : 'none';
+function item(cle, av, nom, pv, tm, n, sel) {
+  return `<div class="it ${sel ? 'sel' : ''}" data-c="${esc(cle)}"><div class="av">${esc(av)}</div>
+    <div class="mid"><div class="nm"><span>${esc(nom)}</span><span class="tm">${esc(tm)}</span></div><div class="pv">${esc(pv)}</div></div>
+    ${n ? `<span class="bdg">${n}</span>` : ''}</div>`;
 }
-function setMode(m) {
-  mode = m;
-  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.m === m));
-  $('prive').style.display = m === 'prive' ? 'block' : 'none';
-  $('chat').textContent = 'Chargement...'; $('titre').textContent = '';
-  charger(true);
+function renderListe() {
+  if (!L) return;
+  const q = $('q').value.trim().toLowerCase();
+  let h = '';
+  if (!q) {
+    if (L.guilde) {
+      const d = L.guilde.dernier;
+      h += item('g', '🏰', 'Chat de guilde', d ? d.name + ' : ' + cut(d.texte) : L.guilde.nom, d ? heure(d.created_at) : '', L.guilde.non_lus, cible && cible.t === 'guilde');
+    }
+    h += L.convs.map(c => item('p:' + c.name, Array.from(c.name)[0].toUpperCase(), c.name, (c.moi ? 'Toi : ' : '') + cut(c.texte), heure(c.created_at), c.non_lus,
+        cible && cible.t === 'prive' && cible.nom === c.name)).join('');
+    if (!h) h = '<p class="sm" style="padding:10px">Aucune conversation. Utilise la recherche pour écrire à un chasseur.</p>';
+  } else {
+    const r = tous.filter(n => n.toLowerCase().includes(q)).slice(0, 30);
+    h = r.length ? r.map(n => {
+      const c = L.convs.find(x => x.name === n);
+      return item('p:' + n, Array.from(n)[0].toUpperCase(), n, c ? (c.moi ? 'Toi : ' : '') + cut(c.texte) : 'Nouvelle conversation', c ? heure(c.created_at) : '', c ? c.non_lus : 0, false);
+    }).join('') : '<p class="sm" style="padding:10px">Aucun chasseur trouvé.</p>';
+  }
+  $('liste').innerHTML = h;
 }
-function charger(bas0) {
-  fetch(`api_Messages.php?mode=${mode}&avec=${encodeURIComponent(avec)}`)
-    .then(r => { if (r.status === 401) { location.href = 'index.php'; throw 0; } return r.json(); })
-    .then(d => {
-      const bas = bas0 || $('chat').scrollHeight - $('chat').scrollTop - $('chat').clientHeight < 40;
-      const par = d.non_lus.par || {};
-      pastilles(d.non_lus);
+function chargerListe(tout) {
+  return api('?mode=liste' + (tout ? '&all=1' : '')).then(d => {
+    L = d; if (d.chasseurs) tous = d.chasseurs;
+    sig = JSON.stringify(d.non_lus); tListe = Date.now(); renderListe(); return d;
+  });
+}
 
-      if (mode === 'guilde') {
-        $('titre').textContent = d.guilde ? 'Chat de ' + d.guilde : '';
-        if (!d.guilde) { $('chat').innerHTML = 'Tu n’as pas de guilde : rejoins-en une (niveau 10) pour discuter ici.'; return; }
-      } else {
-        const k = JSON.stringify([d.chasseurs, par, d.avec]);
-        if (k !== cle) {
-          cle = k;
-          const tri = [...d.chasseurs].sort((a, b) => (par[b] || 0) - (par[a] || 0) || a.localeCompare(b));
-          $('sel').innerHTML = '<option value="">— Choisir un chasseur —</option>' + tri.map(n =>
-            `<option value="${esc(n)}">${par[n] ? '🔴 ' : ''}${esc(n)}${par[n] ? ' (' + par[n] + ')' : ''}</option>`).join('');
-          $('sel').value = d.avec || '';
-          $('convs').innerHTML = d.convs.length ? 'Récents : ' + d.convs.map(n =>
-            `<button class="btn back conv" data-n="${esc(n)}">${esc(n)}${par[n] ? `<span class="bdg">${par[n]}</span>` : ''}</button>`).join('') : '';
-          document.querySelectorAll('.conv').forEach(b => b.onclick = () => ouvrir(b.dataset.n));
-        }
-        $('titre').textContent = d.avec ? 'Conversation avec ' + d.avec : 'Choisis un chasseur dans la liste.';
-      }
-      $('chat').innerHTML = (mode === 'prive' && !d.avec) ? '' : (d.messages.length ? d.messages.map(m =>
-        `<div class="m ${m.moi == 1 ? 'moi' : ''}"><b>${esc(m.name)}</b> <small>${esc(m.created_at.slice(5, 16))}</small><br>${esc(m.texte)}</div>`).join('') : 'Aucun message pour le moment.');
-      if (bas) $('chat').scrollTop = $('chat').scrollHeight;
-    }).catch(e => { if (e !== 0) $('chat').textContent = 'Erreur serveur.'; });
+function ouvrir(c) {
+  cible = c;
+  $('app').classList.add('chat');
+  $('titre').textContent = c.t === 'guilde' ? (L && L.guilde ? L.guilde.nom : 'Chat de guilde') : c.nom;
+  $('chat').innerHTML = '<div class="vide">Chargement...</div>';
+  renderListe(); chargerMessages(true);
 }
-function ouvrir(nom) { avec = nom; cle = ''; charger(true); }
-
+function chargerMessages(bas0) {
+  if (!cible) return;
+  const c0 = cible;
+  const qs = c0.t === 'guilde' ? '?mode=guilde' : '?mode=prive&avec=' + encodeURIComponent(c0.nom);
+  api(qs).then(d => {
+    if (cible !== c0) return;                       // l'utilisateur a changé de conversation
+    const el = $('chat'), bas = bas0 || el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+    if (c0.t === 'guilde' && !d.guilde) { el.innerHTML = '<div class="vide">Tu n’as pas de guilde.<br>Rejoins-en une (niveau 10).</div>'; return; }
+    if (c0.t === 'prive' && !d.avec) { el.innerHTML = '<div class="vide">Chasseur introuvable.</div>'; return; }
+    let last = '', h = '';
+    d.messages.forEach(m => {
+      const j = m.created_at.slice(0, 10);
+      if (j !== last) { last = j; h += `<div class="jour">${j === aujourdhui() ? 'Aujourd’hui' : j.slice(8, 10) + '/' + j.slice(5, 7)}</div>`; }
+      const moi = m.moi == 1;
+      h += `<div class="bulle ${moi ? 'moi' : 'autre'}">${!moi && c0.t === 'guilde' ? `<b>${esc(m.name)}</b>` : ''}${esc(m.texte)}<small>${m.created_at.slice(11, 16)}</small></div>`;
+    });
+    el.innerHTML = h || '<div class="vide">Aucun message. Dis bonjour 👋</div>';
+    if (bas) el.scrollTop = el.scrollHeight;
+    if (JSON.stringify(d.non_lus) !== sig || Date.now() - tListe > 20000) chargerListe();
+  }).catch(e => { if (e !== 0) $('chat').innerHTML = '<div class="vide">Erreur serveur.</div>'; });
+}
 function envoyer() {
   const t = $('txt').value.trim();
-  if (!t) return;
-  if (mode === 'prive' && !avec) { $('info').textContent = 'Choisis d’abord un chasseur dans la liste.'; return; }
-  fetch('api_Messages.php', { method: 'POST', body: new URLSearchParams({ mode, avec, texte: t }) })
-    .then(r => r.json()).then(r => {
-      $('info').textContent = r.ok ? '' : r.msg;
-      if (r.ok) { $('txt').value = ''; charger(true); }
-    });
+  if (!t || !cible) return;
+  api('', { mode: cible.t, avec: cible.nom || '', texte: t }).then(r => {
+    $('info').textContent = r.ok ? '' : r.msg;
+    if (r.ok) { $('txt').value = ''; chargerMessages(true); chargerListe(); }
+  });
 }
 
 // emojis
@@ -106,11 +146,27 @@ $('emo').onclick = ev => {
 };
 $('emoBtn').onclick = () => { $('emo').style.display = $('emo').style.display === 'flex' ? 'none' : 'flex'; };
 
-document.querySelectorAll('.tab').forEach(t => t.onclick = () => setMode(t.dataset.m));
-$('sel').onchange = () => { avec = $('sel').value; cle = ''; charger(true); };
+$('liste').onclick = e => {
+  const it = e.target.closest('.it');
+  if (!it) return;
+  const c = it.dataset.c;
+  $('q').value = '';
+  ouvrir(c === 'g' ? { t: 'guilde' } : { t: 'prive', nom: c.slice(2) });
+};
+$('q').oninput = renderListe;
+$('retour').onclick = () => { $('app').classList.remove('chat'); cible = null; chargerListe(); };
 $('env').onclick = envoyer;
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') envoyer(); });
 
-setMode(mode);
-setInterval(() => { if (!document.hidden) charger(false); }, 6000);
+// démarrage : liste, puis ouverture directe si un lien « ?avec=Nom » est fourni (notification)
+const avec = new URLSearchParams(location.search).get('avec');
+chargerListe(true).then(() => {
+  if (avec) ouvrir({ t: 'prive', nom: avec });
+  else if (L.guilde && window.innerWidth > 700) ouvrir({ t: 'guilde' });
+}).catch(e => { if (e !== 0) $('liste').textContent = 'Erreur serveur.'; });
+setInterval(() => {
+  if (document.hidden) return;
+  if (cible) chargerMessages(false);
+  else if (Date.now() - tListe > 20000) chargerListe();
+}, 7000);
 </script></body></html>
