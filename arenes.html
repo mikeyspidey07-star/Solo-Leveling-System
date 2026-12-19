@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arènes</title><link rel="stylesheet" href="theme.css">
+<style>
+.sm{color:#94a3b8;font-size:.75rem}h1.s{margin-top:14px;font-size:1.05rem}
+.card{text-align:left;padding:10px;margin-bottom:8px;border:1px solid #1e40af;border-radius:8px;background:rgba(30,58,138,.2)}
+.card.fin{border-color:#475569}label{display:block;text-align:left;color:#93c5fd;font-size:.78rem;margin-top:6px}
+</style></head>
+<body><div class="box">
+  <p class="alert">[ARÈNES]</p><h1>🏟️ Arènes à 3 ou 4</h1>
+  <p id="info" style="color:#93c5fd;margin:6px 0"></p>
+
+  <div class="card">
+    <b>Créer une arène</b>
+    <label>Exercice</label><select id="exo" onchange="majObj()"><option value="pompes">Pompes</option><option value="squats">Squats</option></select>
+    <label>Mode</label><select id="mode" onchange="majObj()"><option value="temps">⏱ Meilleur temps sur un objectif</option><option value="reps">💪 Maximum de reps en 60 secondes</option></select>
+    <div id="bobj"><label>Objectif</label><select id="obj"></select></div>
+    <label>Nombre de joueurs</label><select id="nb" onchange="majInv()"><option value="3">3 joueurs</option><option value="4">4 joueurs</option></select>
+    <label>Invités</label>
+    <select id="inv1"></select><select id="inv2"></select><select id="inv3"></select>
+    <label>Heure limite</label><select id="delai"><option value="6">6 heures</option><option value="12">12 heures</option><option value="24" selected>24 heures</option><option value="48">48 heures</option></select>
+    <button class="btn wide" onclick="creer()">🏟️ Lancer l'arène</button>
+  </div>
+
+  <h1 class="s">En cours</h1><div id="actives">Chargement...</div>
+  <h1 class="s">Les 2 dernières arènes</h1><div id="histo"></div>
+
+  <button class="btn back wide" onclick="location.href='defis.html'">⚔️ Défis & Duels</button>
+  <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const OBJ = { pompes: [10, 15, 20, 30, 40, 50], squats: [15, 20, 30, 40, 50, 60] };
+const MED = ['🥇', '🥈', '🥉', '4.'];
+let hunters = [];
+const api = (qs, body) => fetch('api_Arene.php' + qs, body ? { method: 'POST', body } : {})
+  .then(r => { if (r.status === 401) { location.href = 'index.php'; throw 0; } return r.json(); });
+const dur = s => s <= 0 ? 'terminé' : (s >= 86400 ? Math.floor(s / 86400) + ' j ' : '') + Math.floor((s % 86400) / 3600) + ' h ' + Math.floor((s % 3600) / 60) + ' min';
+const desc = a => a.mode === 'temps' ? `${a.target} ${a.exercise} le plus vite possible` : `maximum de ${a.exercise} en 60 s`;
+
+function majObj() {
+  $('bobj').style.display = $('mode').value === 'temps' ? 'block' : 'none';
+  $('obj').innerHTML = OBJ[$('exo').value].map(n => `<option value="${n}">${n} répétitions</option>`).join('');
+}
+function majInv() {
+  const opt = '<option value="">— choisir un chasseur —</option>' + hunters.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  [1, 2, 3].forEach(i => { const s = $('inv' + i), v = s.value; s.innerHTML = opt; s.value = v; s.style.display = (i <= $('nb').value - 1) ? 'block' : 'none'; });
+}
+function creer() {
+  const p = new URLSearchParams();
+  p.append('action', 'creer'); p.append('exercise', $('exo').value); p.append('mode', $('mode').value);
+  p.append('target', $('obj').value || 0); p.append('nb', $('nb').value); p.append('delai', $('delai').value);
+  for (let i = 1; i <= $('nb').value - 1; i++) p.append('noms[]', $('inv' + i).value);
+  api('', p).then(r => { $('info').textContent = r.msg; if (r.ok) charger(); });
+}
+const agir = obj => api('', new URLSearchParams(obj)).then(r => { $('info').textContent = r.msg; charger(); });
+
+function carteActive(a) {
+  const parts = a.parts.map(p => `${esc(p.name)} ${p.etat === 'refuse' ? '❌' : p.etat === 'invite' ? '⏳' : p.joue ? '✅ a joué' : p.lance ? '⏱ en cours' : '✅ prêt'}`).join('<br>');
+  let act = '', m = a.moi;
+  if (m.etat === 'invite') act = `<button class="btn ok" onclick="agir({action:'repondre',id:${a.id},accept:1})">Accepter</button> <button class="btn no" onclick="agir({action:'repondre',id:${a.id},accept:0})">Refuser</button>`;
+  else if (m.etat === 'accepte' && !m.lance) act = `<a class="btn" href="arene_jeu.html?id=${a.id}&exo=${a.exercise}">⏱ Jouer ma tentative</a>`;
+  else if (m.lance && !m.joue) act = '<span class="sm">⏱ Tentative lancée (pas de seconde chance)</span>';
+  else if (m.joue) act = '<span class="sm">✔ Tu as joué : résultats à la fin</span>';
+  if (a.moi_createur && !a.parts.some(p => p.lance)) act += ` <button class="btn no" onclick="if(confirm('Annuler cette arène ?'))agir({action:'annuler',id:${a.id}})">Annuler</button>`;
+  return `<div class="card"><b>🏟️ ${esc(desc(a))}</b> <span class="sm">· ${a.max} joueurs · par ${esc(a.createur)}</span><br>
+    <span class="sm">Heure limite dans ${dur(a.reste)}</span><br>${parts}<br>${act}</div>`;
+}
+function carteFin(a) {
+  if (a.status === 'annulee') return `<div class="card fin">🏟️ ${esc(desc(a))}<br><span class="sm">Arène annulée.</span></div>`;
+  const l = a.parts.filter(p => p.rang != null).map(p => `${MED[Math.min(3, p.rang - 1)]} <b>${esc(p.name)}</b> : ${esc(p.txt)}${p.recompense ? ' (+' + p.recompense + ' Or)' : ''}`).join('<br>');
+  const ko = a.parts.filter(p => p.rang == null && p.etat === 'accepte').map(p => `💀 ${esc(p.name)} : ${esc(p.txt || 'forfait')}`).join('<br>');
+  return `<div class="card fin"><b>🏟️ ${esc(desc(a))}</b> <span class="sm">· ${a.max} joueurs</span><br>${l}${ko ? '<br>' + ko : ''}</div>`;
+}
+function charger(tout) {
+  api('?all=' + (tout ? 1 : 0)).then(d => {
+    if (d.chasseurs) { hunters = d.chasseurs; majInv(); }
+    $('actives').innerHTML = d.actives.length ? d.actives.map(carteActive).join('') : 'Aucune arène en cours.';
+    $('histo').innerHTML = d.histo.length ? d.histo.map(carteFin).join('') : 'Aucune arène terminée pour le moment.';
+  }).catch(e => { if (e !== 0) $('actives').textContent = 'Erreur serveur.'; });
+}
+majObj(); charger(true);
+</script></body></html>
