@@ -107,9 +107,11 @@ function repondreOffre(PDO $pdo, int $pid, bool $oui): array {
     $pdo->prepare("DELETE FROM shadow_offers WHERE player_id=?")->execute([$pid]);
     if ($oui) {
         $pdo->prepare("INSERT IGNORE INTO shadows(player_id,boss_id) VALUES(?,?)")->execute([$pid, $o['id']]);
+        $pdo->prepare("UPDATE players SET ombre_active=? WHERE id=? AND ombre_active IS NULL")->execute([$o['id'], $pid]);   // première ombre : active automatiquement
         return ['ok'=>true, 'msg'=>"👤 Ombre extraite : {$o['nom']}. Elle rejoint ton armée !"];
     }
     return ['ok'=>true, 'msg'=>"Tu laisses l'ombre de {$o['nom']} s'éteindre."];
+}
 }
 function payload(PDO $pdo, array $p, array $cb, array $bon, array $inv): array {
     $b = $cb['b']; $table = actionsPour($cb['type']); $bs = [];
