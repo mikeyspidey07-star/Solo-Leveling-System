@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Boss Recherché</title><link rel="stylesheet" href="theme.css">
+<style>
+.sm{color:#94a3b8;font-size:.75rem}h1.s{margin-top:14px;font-size:1.05rem}
+.card{text-align:left;padding:12px;margin-bottom:8px;border:2px solid #f59e0b;border-radius:10px;background:rgba(120,53,15,.25);box-shadow:0 0 14px #f59e0b44}
+.h{text-align:left;padding:8px;margin-bottom:6px;border:1px solid #1e40af;border-radius:8px;background:rgba(30,58,138,.2);font-size:.82rem}
+</style></head>
+<body><div class="box">
+  <p class="alert">[BOSS RECHERCHÉ]</p><h1>🎯 Boss Recherché</h1>
+  <p id="info" style="color:#93c5fd;margin:6px 0"></p>
+  <div class="card" id="boss">Chargement...</div>
+  <h1 class="s">🏛️ Tableau d'honneur (ta tranche de rang)</h1><div id="histo"></div>
+  <button class="btn back wide" onclick="location.href='portes.html'">🚪 Portes & Raids</button>
+  <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dur = s => s <= 0 ? 'terminé' : (s >= 86400 ? Math.floor(s / 86400) + ' j ' : '') + Math.floor((s % 86400) / 3600) + ' h ' + Math.floor((s % 3600) / 60) + ' min';
+const api = b => fetch('api_Primes.php', b ? { method: 'POST', body: new URLSearchParams(b) } : {})
+  .then(r => { if (r.status === 401) { location.href = 'index.php'; throw 0; } return r.json(); });
+
+function charger() {
+  api().then(d => {
+    const b = d.boss, p = d.prime, reste = d.fin_ts - d.now;
+    let etat = d.premier.chasseur ? `🏆 Premier chasseur : <b>${esc(d.premier.chasseur)}</b>` : '🔥 <b>Prime libre : sois le premier !</b>';
+    etat += d.premier.guilde ? `<br>🏰 Première guilde : <b>${esc(d.premier.guilde)}</b>` : '<br>🏰 Prime de guilde encore libre';
+    let btn;
+    if (d.deja) btn = '<button class="btn ok wide" disabled>✅ Tu l’as déjà vaincu ce cycle</button>';
+    else if (d.combat) btn = '<button class="btn ok wide" onclick="location.href=\'combat.html\'">▶ Reprendre mon combat en cours</button>';
+    else if (d.ferme) btn = '<button class="btn wide" disabled>🔒 Portes ouvertes mar / ven / dim</button>';
+    else btn = `<button class="btn no wide" ${d.cles > 0 ? '' : 'disabled'} onclick="lancer()">🎯 Affronter le Boss Recherché (1 🔑)</button>`;
+
+    $('boss').innerHTML = `<img src="${esc(b.image)}" alt="" class="boss" onerror="this.style.display='none'">
+      <b style="font-size:1.05rem">${esc(b.nom)}</b> <span class="sm">· tranche de rang [${d.bracket}] · palier ${b.palier}</span><br>
+      <span class="sm">${b.pv} PV · force ${b.force} · renforcé de 30 %</span><br><br>
+      💰 Prime du premier chasseur : <b>${p.or} Or</b> et <b>${p.eclats} 🔷</b><br>
+      🏰 Première guilde : <b>${p.guilde_or} Or</b> et <b>${p.guilde_eclats} 🔷</b> pour chaque membre<br>
+      🎖️ Trophée : +5 🔷 pour chaque chasseur qui le vainc (une fois par cycle)<br><br>
+      ${etat}<br><span class="sm">Cycle ${d.cycle} · fin dans ${dur(reste)}</span>${btn}`;
+
+    $('histo').innerHTML = d.histo.length ? d.histo.map(h => `<div class="h"><b>Cycle ${h.cycle}</b> · ${esc(h.boss)}<br>
+      🏆 ${h.chasseur ? esc(h.chasseur) : '<span class="sm">personne</span>'} · 🏰 ${h.guilde ? esc(h.guilde) : '<span class="sm">aucune guilde</span>'}</div>`).join('')
+      : '<p class="sm">Aucun cycle terminé pour le moment.</p>';
+  }).catch(e => { if (e !== 0) $('boss').textContent = 'Erreur serveur.'; });
+}
+function lancer() {
+  api({ action: 'prime' }).then(r => {
+    if (r.ok) location.href = 'combat.html';
+    else { $('info').textContent = r.msg || r.error || ''; charger(); }
+  });
+}
+charger();
+</script></body></html>
