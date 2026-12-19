@@ -38,7 +38,7 @@ function notifLien(PDO $pdo, int $pid, string $texte, string $lien): void {
 function nouveauCombat(array $p, array $b, string $type, string $mod = '', array $extra = []): array {
     $pm = pvMax($p);
     return $extra + ['type'=>$type, 'b'=>$b, 'php'=>$pm, 'pmax'=>$pm, 'bhp'=>$b['pv'], 'bmax'=>$b['pv'], 'phase'=>1, 'tour'=>1,
-                     'second'=>false, 'next'=>coup($b, 1), 'pending'=>null, 'mod'=>$mod];
+    'second'=>false, 'next'=>coup($b, 1), 'pending'=>null, 'mod'=>$mod];
 }
 
 // ---------- Ombres ----------
@@ -83,7 +83,7 @@ function ombresDispo(PDO $pdo, int $pid, array $p, array $cb, array $bon): array
         $o = ombreDe($sid, $b, (int)$row['grade']); $ser = serieOmbre($sid, $b);
         $n = besoin('invocation', $p, $cb['b'], $bon, BASE_RAID, $ser);
         $out[] = ['id'=>$sid, 'nom'=>$b['nom'], 'type'=>$o['type'], 'atk'=>$o['atk'], 'def'=>(int)round($o['def'] * 100),
-                  'series'=>$ser, 'n'=>$n['n'], 'palier'=>(int)$b['palier'], 'utilisee'=>in_array($sid, $vu, true)];
+        'series'=>$ser, 'n'=>$n['n'], 'palier'=>(int)$b['palier'], 'utilisee'=>in_array($sid, $vu, true)];
     }
     usort($out, fn($a, $b) => $b['palier'] <=> $a['palier'] ?: strcmp($a['nom'], $b['nom']));
     return $out;
@@ -330,7 +330,10 @@ function reponse(PDO $pdo, int $id, array $cb, array $log, array $res, float $ra
     $s = $pdo->prepare(SQL_J); $s->execute([$id]); $p = $s->fetch();
     $inv = inventaire($pdo, $id); $bon = bonus(equipes($pdo, $id)); $fin = null;
     if ($res['fin'] === 'win') {
-        if ($cb['type'] === 'porte') $fin = victoire($pdo, $id, $cb['b'], $bon);
+            if ($cb['type'] === 'porte') {
+            $fin = victoire($pdo, $id, $cb['b'], $bon);
+            if (!empty($cb['prime'])) $fin['prime'] = reclamerPrime($pdo, $id, $cb['prime']);
+        }
         elseif ($cb['type'] === 'raid') {
             if ($cb['raid']['stage'] + 1 < count($cb['raid']['stages'])) { etageSuivant($cb, $log); $res['etage'] = true; }
             else $fin = victoireRaid($pdo, $id, $cb, $bon);
