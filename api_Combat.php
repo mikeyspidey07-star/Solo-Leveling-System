@@ -105,7 +105,7 @@ switch ($_POST['action'] ?? '') {
         if ($pd['act'] === 'invocation') $cb['summon'] = $pd['ombre'];
         $om = (int)round((float)$pdo->query("SELECT COALESCE(SUM(1 + grade * 0.5), 0) FROM shadows WHERE player_id=$id")->fetchColumn());
         $res = $cb['type'] === 'graid' ? tourGraid($pdo, $id, $p, $cb, $pd['act'], $ratio, $om, $bon, $log)
-                                       : resoudre($cb, $p, $pd['act'], $ratio, $om, $bon, $log);
+        : resoudre($cb, $p, $pd['act'], $ratio, $om, $bon, $log);
         reponse($pdo, $id, $cb, $log, $res, $ratio);
 
     case 'potion':
@@ -114,9 +114,19 @@ switch ($_POST['action'] ?? '') {
         if (!$u->rowCount()) rep(['error' => 'Plus de potion : achètes-en à la boutique.'], 403);
         $log = ['🧪 Tu bois une potion.'];
         $res = $cb['type'] === 'graid' ? tourGraid($pdo, $id, $p, $cb, 'potion', 1.0, 0, $bon, $log)
-                                       : resoudre($cb, $p, 'potion', 1.0, 0, $bon, $log);
+        : resoudre($cb, $p, 'potion', 1.0, 0, $bon, $log);
         reponse($pdo, $id, $cb, $log, $res, 1.0);
-
+    case 'urgence':
+        if (!$cb) rep(['error' => 'Aucun combat en cours.'], 404);
+        if ($cb['type'] === 'graid' && !syncGraid($pdo, $cb)) { effacerCb($pdo, $id); rep(['error' => 'Ce raid est terminé.'], 404); }
+        if (!empty($cb['urgence_used'])) rep(['error' => 'Invocation d’urgence déjà utilisée dans ce combat.'], 400);
+        if ($cb['php'] >= $cb['pmax'] * .25) rep(['error' => 'Disponible uniquement sous 25 % de tes PV.'], 400);
+        $om = (int)round((float)$pdo->query("SELECT COALESCE(SUM(1 + grade * 0.5), 0) FROM shadows WHERE player_id=$id")->fetchColumn());
+        if ($om < 1) rep(['error' => 'Tu n’as aucune ombre : extrais celle d’un boss vaincu.'], 400);
+        $cb['pending'] = null; $log = [];
+        $res = $cb['type'] === 'graid' ? tourGraid($pdo, $id, $p, $cb, 'urgence', 1.0, $om, $bon, $log)
+        : resoudre($cb, $p, 'urgence', 1.0, $om, $bon, $log);
+        reponse($pdo, $id, $cb, $log, $res, 1.0);
     case 'fuite':
         effacerCb($pdo, $id);
         rep(['ok' => true]);

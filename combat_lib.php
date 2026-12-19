@@ -112,7 +112,6 @@ function repondreOffre(PDO $pdo, int $pid, bool $oui): array {
     }
     return ['ok'=>true, 'msg'=>"Tu laisses l'ombre de {$o['nom']} s'éteindre."];
 }
-}
 function payload(PDO $pdo, array $p, array $cb, array $bon, array $inv): array {
     $b = $cb['b']; $table = actionsPour($cb['type']); $bs = [];
     foreach ($table as $a => $_) if ($a !== 'invocation') $bs[$a] = besoin($a, $p, $b, $bon, $table);
@@ -128,7 +127,9 @@ function payload(PDO $pdo, array $p, array $cb, array $bon, array $inv): array {
             'actives'=>array_map(fn($o) => ['nom'=>$o['nom'], 'type'=>$o['type'], 'tours'=>$o['tours']], $cb['ombres'] ?? []),
             'etage'=>$r ? ['n'=>$r['stage'] + 1, 'total'=>count($r['stages']), 'raid'=>$r['nom']] : null,
             'groupe'=>$cb['type'] === 'graid' ? ['role'=>$cb['role'], 'raid'=>$cb['gnom']] : null]
-           + resumeBonus($pdo, (int)$_SESSION['pid'], $bon);
+            + resumeBonus($pdo, (int)$_SESSION['pid'], $bon)
+            + ['urgence' => ['utilisee' => !empty($cb['urgence_used']),
+            'ombres' => (int)$pdo->query("SELECT COUNT(*) FROM shadows WHERE player_id=" . (int)$_SESSION['pid'])->fetchColumn()]];
 
 }
 function appliquerXp(PDO $pdo, int $pid, int $xp, int $gold): array {
@@ -149,10 +150,9 @@ function etageSuivant(array &$cb, array &$log): void {
     $cb['b'] = $b; $cb['bhp'] = $cb['bmax'] = $b['pv']; $cb['phase'] = 1; $cb['next'] = coup($b, 1);
     $log[] = '➡️ Étage ' . ($cb['raid']['stage'] + 1) . '/' . count($cb['raid']['stages']) . ' : ' . $b['nom'] . ' apparaît !';
 }
-
 function resoudre(array &$cb, array $p, string $act, float $ratio, int $ombres, array $bon, array &$log): array {
     $b = $cb['b']; $mod = $cb['mod'] ?? ''; $role = $cb['role'] ?? '';
-    $r = ['dB'=>0, 'dO'=>0, 'dP'=>0, 'heal'=>0, 'crit'=>false, 'furie'=>false, 'fin'=>null]; $esq = 0.0;
+    $r = ['dB'=>0, 'dO'=>0, 'dP'=>0, 'heal'=>0, 'crit'=>false, 'furie'=>false, 'fin'=>null]; $esq = 0.0; $dS = 0;
 
     if ($act === 'attaque' && $ratio > 0) {
         $d = (($p['str'] + $p['agility']) * 1.2 + $p['level'] * 3) * (1 + .03 * min(10, $ombres) + ($bon['dmg'] ?? 0)) * $ratio;
@@ -179,6 +179,11 @@ function resoudre(array &$cb, array $p, string $act, float $ratio, int $ombres, 
             $act2[] = $o; $cb['ombres'] = $act2; $cb['ombres_utilisees'][] = $sid;
             $log[] = "👤 Invocation réussie : {$o['nom']} te rejoint pour {$o['tours']} tour(s) !";
         } else $log[] = '👤 Invocation ratée : trop peu de squats.';
+    } elseif ($act === 'urgence') {
+        $du = (int)max(1, round((($p['str'] + $p['agility']) * 1.2 + $p['level'] * 3) * min(1.5, .5 + .05 * $ombres)));
+        $cb['bhp'] -= $du; $cb['urgence_used'] = true; $esq = .4;
+        $r['dB'] = $du; $r['dO'] = $du;
+        $log[] = "⚡ ARISE ! Tes ombres surgissent en urgence : -$du PV au boss, et elles encaissent 40 % du prochain coup.";
     }
     if ($cb['bhp'] <= 0) { $r['fin'] = 'win'; return $r; }
 
@@ -186,9 +191,9 @@ function resoudre(array &$cb, array $p, string $act, float $ratio, int $ombres, 
     $defO = 0.0;
     foreach ($cb['ombres'] ?? [] as $o) {
         $defO += $o['def'];
-        if ($o['atk'] > 0) { $cb['bhp'] -= $o['atk']; $r['dO'] += $o['atk']; $log[] = "👤 {$o['nom']} frappe : -{$o['atk']} PV."; }
+        if ($o['atk'] > 0) { $cb['bhp'] -= $o['atk']; $r['dO'] += $o['atk']; $dS += $o['atk']; $log[] = "👤 {$o['nom']} frappe : -{$o['atk']} PV."; }
     }
-    $r['dB'] += $r['dO'];
+    $r['dB'] += $dS;
     if ($cb['bhp'] <= 0) { $r['fin'] = 'win'; return $r; }
 
     if ($mod === 'regen') {
@@ -215,7 +220,6 @@ function resoudre(array &$cb, array $p, string $act, float $ratio, int $ombres, 
     if (!$r['fin'] && isset($cb['tourMax']) && $cb['tour'] > $cb['tourMax']) { $r['fin'] = 'lose'; $log[] = '⏳ Tu es épuisé : la survie échoue.'; }
     return $r;
 }
-
 function victoire(PDO $pdo, int $id, array $b, array $bon): array {
     $xp = (int)round((60 + 10 * $b['niveauRequis']) * (1 + $bon['xp']));
     $gold = (int)round((15 + 5 * $b['niveauRequis']) * (1 + $bon['or']));

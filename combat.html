@@ -44,6 +44,7 @@
     <button class="btn" id="a1"></button><button class="btn" id="a2"></button>
     <button class="btn" id="a3"></button><button class="btn" id="a4"></button>
   </div>
+  <button class="btn no wide" id="urg" style="display:none">⚡ [ ARISE : INVOQUER LES OMBRES ] (urgence, 1 fois)</button>
   <p class="sm" id="cap"></p>
   <button class="btn back wide" id="fuite">🏃 Abandonner le combat (la clé est perdue)</button>
   <button class="btn back wide" onclick="location.href='portes.html'">Retour aux Portes & Raids</button>
@@ -180,12 +181,14 @@ function draw() {
   }
   $('a4').textContent = `🧪 Potion (${D.potions})`; $('a4').disabled = busy || D.potions < 1;
   $('cap').textContent = `Fatigue du jour : ${D.reps.jour} / ${D.reps.max} reps`;
+    const U = D.urgence || {};
+  $('urg').style.display = (U.ombres > 0 && !U.utilisee && e.php < e.pmax * .25 && !busy) ? 'block' : 'none';
   if (!raid) $('invoc').style.display = 'none';
 }
 function majOmbres() {
   const l = D.ombres || [];
   $('selOmbre').innerHTML = l.length ? l.map(o => `<option value="${esc(o.id)}" ${o.utilisee ? 'disabled' : ''}>${esc(o.nom)} · palier ${o.palier} · ${TYPE[o.type]} · ${o.series} série(s) = ${o.n} squats${o.utilisee ? ' · déjà invoquée' : ''}</option>`).join('')
-                         : '<option value="">Aucune ombre : extrais celle d’un boss vaincu</option>';
+  : '<option value="">Aucune ombre : extrais celle d’un boss vaincu</option>';
   majInfo();
 }
 function majInfo() {
@@ -219,7 +222,7 @@ function afficher(r) {
   if (x.heal) fl($('pc'), '+' + x.heal, '#34d399');
   if (x.dP || x.furie) { document.body.classList.add('shk'); setTimeout(() => document.body.classList.remove('shk'), 500); }
   D = { ...D, joueur: r.joueur, boss: r.boss, etat: r.etat, besoins: r.besoins, potions: r.potions, reps: r.reps, note: r.note,
-        etage: r.etage, groupe: r.groupe, mode: r.mode, ombres: r.ombres, actives: r.actives };
+  etage: r.etage, groupe: r.groupe, mode: r.mode, ombres: r.ombres, actives: r.actives, urgence: r.urgence };
   $('prog').style.display = 'none';
   if (r.fin) { draw(); fin(r.fin); return; }
   busy = false; setBtns(true); draw(); majOmbres();
@@ -267,6 +270,7 @@ $('selOmbre').onchange = majInfo;
 $('goInvoc').onclick = () => lancer('invocation', $('selOmbre').value);
 $('a4').onclick = () => { if (busy) return; busy = true; setBtns(false); api({ action: 'potion' }).then(afficher); };
 $('stop').onclick = finir;
+$('urg').onclick = () => { if (busy) return; busy = true; setBtns(false); $('urg').style.display = 'none'; api({ action: 'urgence' }).then(afficher); };
 $('fuite').onclick = () => { if (confirm('Abandonner ? La clé est perdue.')) api({ action: 'fuite' }).then(() => location.href = 'portes.html'); };
 
 // ---------- Démarrage : d'abord une éventuelle ombre à extraire ----------
