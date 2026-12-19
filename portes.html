@@ -7,6 +7,10 @@
 .sm{color:#94a3b8;font-size:.75rem}h1.s{margin-top:14px;font-size:1.05rem}
 .card{text-align:left;padding:10px;margin-bottom:8px;border:1px solid #1e40af;border-radius:8px;background:rgba(30,58,138,.2)}
 .hp{height:14px;background:#1e293b;border-radius:7px;overflow:hidden;margin:6px 0}.hp i{display:block;height:100%;background:linear-gradient(90deg,#7c3aed,#c084fc)}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.slot{border:1px solid #1e40af;border-radius:8px;padding:8px;font-size:.78rem;text-align:left;background:#080c18}
+.slot.pris{border-color:#10b981}.slot.libre{border-style:dashed;opacity:.8}
+@media(max-width:520px){.slots{grid-template-columns:1fr}}
 </style></head>
 <body><div class="box">
   <p class="alert">[PORTES & RAIDS]</p><h1>Portes & Raids</h1>
@@ -43,6 +47,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COUL = { common: '#94a3b8', rare: '#3b82f6', epic: '#a855f7', legend: '#fbbf24' };
 const ROLES = { tank: '🛡️ Tank', assaillant: '⚔️ Assaillant', eclaireur: '🏹 Éclaireur' };
+const EFFET = { tank: '−20 % de dégâts reçus', assaillant: '+20 % de dégâts', eclaireur: '+10 % de critique' };
 const q = n => n ? '?palier=' + n : '';
 const dur = s => s <= 0 ? 'terminé' : (s >= 86400 ? Math.floor(s / 86400) + ' j ' : '') + Math.floor((s % 86400) / 3600) + ' h';
 const call = (url, b) => fetch(url, b ? { method: 'POST', body: new URLSearchParams(b) } : {}).then(async r => {
@@ -96,20 +101,36 @@ function chargerRaids() {
     $('forge').innerHTML = d.forge.length ? d.forge.map(f => `<div class="row"><span>${itemTxt(f)}</span>
       <button class="btn" ${d.eclats >= f.cout ? '' : 'disabled'} onclick="agir({action:'forge',id:'${f.id}'})">${f.cout} 🔷</button></div>`).join('') : '<p class="sm">Rien à forger pour le moment.</p>';
 
-    // ----- Guilde -----
+    // ----- Guilde : salle d'attente du raid -----
     const g = d.gui; let h = '';
     if (!g.niveau_ok) h = '<div class="card">🔒 Les raids de guilde demandent le <b>rang C (niveau 10)</b>.</div>';
     else if (!g.guilde) h = '<div class="card">Rejoins ou fonde une guilde pour lancer des raids à plusieurs.<br><a class="btn" href="guilde.html">🏰 Guildes</a></div>';
     else if (g.raid) {
-      const r = g.raid, pct = Math.max(0, Math.round(r.hp / r.max * 100));
+      const r = g.raid, pct = Math.max(0, Math.round(r.hp / r.max * 100)), cles = ['tank', 'assaillant', 'eclaireur'];
+      const libres = cles.filter(k => !r.roles[k].length);
       h = `<div class="card"><b>🟣 ${esc(r.nom)}</b> <span class="sm">· boss : ${esc(r.boss)} · palier ${r.palier}</span>
         <div class="hp"><i style="width:${pct}%"></i></div><span class="sm">${r.hp} / ${r.max} PV · fin dans ${dur(r.reste)}</span><br>
-        <span class="sm">${esc(r.note)}</span><br>Butin : ${itemTxt(r.item)}<br>
-        <span class="sm">Rôles : 🛡️ Tank (−20 % dégâts reçus), ⚔️ Assaillant (+20 % dégâts), 🏹 Éclaireur (+10 % critique). Les 3 rôles présents : +10 % dégâts pour tous.</span></div>`;
+        <span class="sm">${esc(r.note)}</span><br>Butin : ${itemTxt(r.item)}</div>`;
+
+      h += '<h1 class="s">🚪 Salle d’attente</h1><div class="slots">' + cles.map(k =>
+        `<div class="slot ${r.roles[k].length ? 'pris' : 'libre'}"><b>${ROLES[k]}</b><br>${r.roles[k].length ? r.roles[k].map(esc).join(', ') : '— libre —'}<br><span class="sm">${EFFET[k]}</span></div>`).join('') + '</div>';
+      h += libres.length
+        ? `<div class="card" style="border-color:#f59e0b">⚠️ Il manque : <b>${libres.map(k => ROLES[k]).join(', ')}</b>. Avec les 3 rôles présents, toute l’équipe gagne +10 % de dégâts.</div>`
+        : '<div class="card" style="border-color:#10b981">✅ Équipe complète : +10 % de dégâts pour tous.</div>';
+
+      h += `<h1 class="s">👥 Équipe (${r.membres.length} / ${r.membres.length + r.absents.length})</h1>`;
       h += r.membres.map(m => `<div class="row"><span><b>${esc(m.name)}</b> ${ROLES[m.role]} ${m.ko ? '💀 K.O.' : ''}</span><span>${m.dmg} dégâts</span></div>`).join('');
-      if (!r.moi) h += `<select id="roleSel"><option value="">Rôle automatique</option><option value="tank">🛡️ Tank</option><option value="assaillant">⚔️ Assaillant</option><option value="eclaireur">🏹 Éclaireur</option></select>
+      h += r.absents.map(n => `<div class="row" style="opacity:.75"><span><b>${esc(n)}</b></span><span class="sm">⏳ pas encore rejoint</span></div>`).join('');
+      if (r.peut_appeler) h += `<button class="btn wide" onclick="agir({action:'g_appel'})">📣 Appeler les absents (${r.absents.length})</button>`;
+
+      if (!r.moi) h += `<select id="roleSel"><option value="">Rôle automatique (un rôle libre)</option>${cles.map(k => `<option value="${k}">${ROLES[k]}</option>`).join('')}</select>
         <button class="btn wide" ${r.peut && !d.ferme && d.cles > 0 ? '' : 'disabled'} onclick="agir({action:'g_join',role:$('roleSel').value})">Rejoindre le raid (1 🔑)</button>`;
-      else h += `<button class="btn ok wide" ${d.ferme || r.moi.ko ? 'disabled' : ''} onclick="agir({action:'g_fight'})">${d.ferme ? '🔒 Combats mar / ven / dim' : r.moi.ko ? '💀 K.O. aujourd’hui' : '⚔️ Combattre le boss'}</button>`;
+      else {
+        if (r.moi.dmg === 0) h += `<select id="roleSel2">${cles.map(k => `<option value="${k}" ${k === r.moi.role ? 'selected' : ''}>${ROLES[k]}</option>`).join('')}</select>
+          <button class="btn back wide" onclick="agir({action:'g_role',role:$('roleSel2').value})">Changer de rôle (possible avant ton premier combat)</button>`;
+        h += `<button class="btn ok wide" ${d.ferme || r.moi.ko ? 'disabled' : ''} onclick="agir({action:'g_fight'})">${d.ferme ? '🔒 Combats mar / ven / dim' : r.moi.ko ? '💀 K.O. aujourd’hui' : '⚔️ Combattre le boss'}</button>`;
+      }
+      h += '<button class="btn back wide" onclick="location.href=\'messages.html\'">💬 Messagerie de la guilde</button>';
     } else if (g.dispo.length) {
       h = '<div class="card">Aucun raid actif. En lancer un ne coûte rien, chaque membre paiera 1 🔑 pour participer (2 membres minimum, 5 jours).</div>' +
         g.dispo.map(x => `<div class="card"><b>${esc(x.nom)}</b> <span class="sm">· palier ${x.palier}</span><br>Butin : ${itemTxt(x.item)}
