@@ -20,7 +20,7 @@ const COUL = ['#94a3b8', '#34d399', '#60a5fa', '#a855f7', '#fbbf24'];
 let D = null;
 const api = b => fetch('api_Ombres.php', b ? { method: 'POST', body: new URLSearchParams(b) } : {})
   .then(r => { if (r.status === 401) { location.href = 'index.php'; throw 0; } return r.json(); });
-const act = b => api(b).then(r => { $('info').textContent = r.msg || r.error || ''; charger(); });
+const act = b => api(b).then(r => { sessionStorage.removeItem('titres_v1'); $('info').textContent = r.msg || r.error || ''; charger(); });
 
 function rendre() {
   const q = $('q').value.trim().toLowerCase(), ft = $('ft').value;

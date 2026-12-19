@@ -56,7 +56,7 @@ function creer() {
 const agir = obj => api('', new URLSearchParams(obj)).then(r => { $('info').textContent = r.msg; charger(); });
 
 function carteActive(a) {
-  const parts = a.parts.map(p => `${esc(p.name)} ${p.etat === 'refuse' ? '❌' : p.etat === 'invite' ? '⏳' : p.joue ? '✅ a joué' : p.lance ? '⏱ en cours' : '✅ prêt'}`).join('<br>');
+  const parts = a.parts.map(p => `<b>${esc(p.name)}</b> ${p.etat === 'refuse' ? '❌' : p.etat === 'invite' ? '⏳' : p.joue ? '✅ a joué' : p.lance ? '⏱ en cours' : '✅ prêt'}`).join('<br>');
   let act = '', m = a.moi;
   if (m.etat === 'invite') act = `<button class="btn ok" onclick="agir({action:'repondre',id:${a.id},accept:1})">Accepter</button> <button class="btn no" onclick="agir({action:'repondre',id:${a.id},accept:0})">Refuser</button>`;
   else if (m.etat === 'accepte' && !m.lance) act = `<a class="btn" href="arene_jeu.html?id=${a.id}&exo=${a.exercise}">⏱ Jouer ma tentative</a>`;
