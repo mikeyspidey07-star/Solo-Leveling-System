@@ -1,36 +1,55 @@
 <?php
 require 'config.php';
 $msg = '';
+$ip = $_SERVER['REMOTE_ADDR'] ?? '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $name = trim($_POST['joueur'] ?? '');
     $pass = $_POST['password'] ?? '';
+    $n50 = mb_substr($name, 0, 50);
+    if (random_int(1, 20) === 1) $pdo->exec("DELETE FROM login_attempts WHERE ts < DATE_SUB(NOW(), INTERVAL 1 DAY)");
+
+    $essais = $pdo->prepare("SELECT COUNT(*) FROM login_attempts WHERE ts > DATE_SUB(NOW(), INTERVAL 15 MINUTE) AND (ip=? OR name=?)");
+    $essais->execute([$ip, $n50]);
+    $trop = (int)$essais->fetchColumn() >= 8;
 
     if ($name === '' || $pass === '') {
         $msg = "Données incomplètes. Le Système ne peut pas vous identifier.";
+    } elseif ($trop) {
+        $msg = "Trop d'essais échoués. Réessaie dans 15 minutes.";
     } elseif (isset($_POST['register'])) {
-        try {
-            $pdo->prepare("INSERT INTO players(name, password_hash) VALUES(?, ?)")
-                ->execute([$name, password_hash($pass, PASSWORD_DEFAULT)]);
-            session_regenerate_id(true);
-            $_SESSION['pid'] = (int)$pdo->lastInsertId();
-            header('Location: acceuil.php');
-            exit;
-        } catch (PDOException $e) {
-            $msg = ($e->getCode() == 23000)
-                ? "Ce nom de Chasseur est déjà enregistré dans le Système."
-                : "Erreur : " . $e->getMessage();
+        $ins = $pdo->prepare("SELECT COUNT(*) FROM login_attempts WHERE name='#inscription' AND ip=? AND ts > DATE_SUB(NOW(), INTERVAL 1 HOUR)");
+        $ins->execute([$ip]);
+        if (mb_strlen($name) < 3 || mb_strlen($name) > 30) $msg = "Le nom du Chasseur doit faire 3 à 30 caractères.";
+        elseif (strlen($pass) < 6) $msg = "Le code d'accès doit faire au moins 6 caractères.";
+        elseif ((int)$ins->fetchColumn() >= 5) $msg = "Trop d'inscriptions depuis ce réseau. Réessaie plus tard.";
+        else {
+            try {
+                $pdo->prepare("INSERT INTO players(name, password_hash) VALUES(?, ?)")
+                    ->execute([$name, password_hash($pass, PASSWORD_DEFAULT)]);
+                $pdo->prepare("INSERT INTO login_attempts(ip, name) VALUES(?, '#inscription')")->execute([$ip]);
+                session_regenerate_id(true);
+                $_SESSION['pid'] = (int)$pdo->lastInsertId();
+                header('Location: acceuil.php');
+                exit;
+            } catch (PDOException $e) {
+                $msg = ($e->getCode() == 23000)
+                    ? "Ce nom de Chasseur est déjà enregistré dans le Système."
+                    : "Erreur d'inscription. Réessaie.";
+            }
         }
     } else {
         $s = $pdo->prepare("SELECT * FROM players WHERE name = ?");
         $s->execute([$name]);
         $u = $s->fetch();
         if ($u && password_verify($pass, $u['password_hash'])) {
+            $pdo->prepare("DELETE FROM login_attempts WHERE name=?")->execute([$n50]);
             session_regenerate_id(true);
             $_SESSION['pid'] = (int)$u['id'];
             header('Location: acceuil.php');
             exit;
         }
+        $pdo->prepare("INSERT INTO login_attempts(ip, name) VALUES(?,?)")->execute([$ip, $n50]);
         $msg = "Identification échouée. Chasseur inconnu ou code erroné.";
     }
 }
