@@ -31,6 +31,7 @@ if (!$joueur) { session_destroy(); header('Location: index.php'); exit; }
         .logout-btn { background: linear-gradient(135deg, #b91c1c, #ef4444) !important; box-shadow: none !important; }
         .badge { background: #facc15; color: #000; border-radius: 10px; padding: 1px 8px; font-size: 0.8rem; margin-left: 6px; }
     </style>
+    <link rel="stylesheet" href="theme.css">
 </head>
 <body>
     <div class="system-container">

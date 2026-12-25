@@ -11,6 +11,7 @@
 .slot{border:1px solid #1e40af;border-radius:8px;padding:8px;font-size:.78rem;text-align:left;background:#080c18}
 .slot.pris{border-color:#10b981}.slot.libre{border-style:dashed;opacity:.8}
 @media(max-width:520px){.slots{grid-template-columns:1fr}}
+.box .sys-btn{display:block;width:100%;background:#374151;color:#e5e7eb;border:1px solid #6b7280;padding:11px 16px;font-weight:bold;border-radius:6px;cursor:pointer;margin-top:8px;box-sizing:border-box}
 </style></head>
 <body><div class="box">
   <p class="alert">[PORTES & RAIDS]</p><h1>Portes & Raids</h1>
@@ -38,10 +39,8 @@
     <div id="forge"></div>
     <button class="btn wide" onclick="location.href='equip.html'">🎒 Équiper mes objets</button>
   </div>
-
-  <button class="btn back wide" onclick="location.href='equip.html'">🎒 Équipement</button>
   <button class="btn back wide" onclick="location.href='shop.html'">🛒 Boutique</button>
-  <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
+  <button class="sys-btn" onclick="history.back()"><- Retour</button>
 </div>
 <script>
 const $ = id => document.getElementById(id);

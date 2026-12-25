@@ -18,7 +18,7 @@
 
   <p class="sm">Points : quête 100 · quête bonus 200 · boss vaincu 80 · duel gagné 60 · duel perdu 20 · égalité 40.<br>
   À égalité de points, le niveau départage. À égalité de niveau, l’XP puis l’ancienneté.</p>
-  <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
+  <button class="btn back wide" style="background:#374151;color:#e5e7eb;border:1px solid #6b7280;padding:14px 18px;font-size:1rem;width:100%" onclick="history.back()"><- Retour</button>
 </div>
 <script>
 const $ = id => document.getElementById(id);
@@ -43,3 +43,4 @@ fetch('api_Classement.php').then(r => { if (r.status === 401) { location.href = 
 });
 </script><script src="titres.js"></script>
 </body></html>
+``` ⚡

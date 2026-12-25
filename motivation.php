@@ -17,6 +17,7 @@
         .sys-btn.secondary { background: linear-gradient(135deg, #374151, #4b5563); box-shadow: 0 0 10px rgba(75, 85, 99, 0.4); }
         .sys-btn.secondary:hover { background: linear-gradient(135deg, #4b5563, #6b7280); }
     </style>
+    <link rel="stylesheet" href="theme.css">
 </head>
 <body>
     <div class="system-container">

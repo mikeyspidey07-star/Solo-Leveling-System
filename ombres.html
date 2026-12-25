@@ -10,7 +10,7 @@
   <select id="ft"><option value="">Tous les types</option><option value="attaque">⚔️ Assaut</option><option value="garde">🛡️ Bouclier</option><option value="mixte">⚖️ Mixte</option></select>
   <div id="liste"></div>
   <p class="sm">Une ombre est invoquée en raid avec des squats. L’ombre active donne un effet permanent en combat. L’évolution augmente ses dégâts et son absorption.</p>
-  <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
+  <button class="btn back wide" style="background:#374151;color:#e5e7eb;border:1px solid #6b7280;padding:14px 18px;font-size:1rem;width:100%" onclick="history.back()"><- Retour</button>
 </div>
 <script>
 const $ = id => document.getElementById(id);
@@ -43,3 +43,4 @@ function charger() {
 $('q').oninput = $('ft').onchange = () => D && rendre();
 charger();
 </script></body></html>
+``` ⚡

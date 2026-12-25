@@ -23,7 +23,9 @@ video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;t
 .log.good{color:#34d399;border-color:#10b981}.log.bad{color:#f87171;border-color:#ef4444}
 .btn{background:linear-gradient(135deg,#1e40af,#3b82f6);color:#fff;border:none;padding:11px;font-size:.95rem;font-weight:bold;font-family:inherit;border-radius:6px;cursor:pointer;width:100%;margin-top:8px}
 .btn:disabled{opacity:.4;cursor:not-allowed}.ok{background:linear-gradient(135deg,#059669,#10b981)}.no{background:linear-gradient(135deg,#b91c1c,#ef4444)}.back{background:#374151}
+.box .sys-btn{display:block;width:100%;margin-top:8px;box-sizing:border-box}
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <div class="box">
@@ -41,8 +43,7 @@ video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;t
     <button class="btn no" id="stopBtn" style="display:none">Terminer cette série maintenant</button>
     <button class="btn ok" id="validateBtn" disabled>Valider la Quête Quotidienne</button>
   </div>
-  <button class="btn back" onclick="location.href='programme.html'">📅 Programme de l'année</button>
-  <button class="btn back" onclick="location.href='menu.html'"><- Retour au Menu</button>
+  <button class="sys-btn" onclick="history.back()"><- Retour</button>
 </div>
 
 <script type="module">

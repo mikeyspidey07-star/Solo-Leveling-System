@@ -16,7 +16,7 @@
   <div class="row" style="display:block"><b>🎒 Consommables</b><br><span id="cons" class="sm"></span></div>
   <p class="sm">Seul l’objet équipé compte. Les réductions de reps sont plafonnées à 50 % au total.</p>
   <button class="btn wide" onclick="location.href='shop.html'">🛒 Boutique</button>
-  <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
+  <button class="btn back wide" style="background:#374151;color:#e5e7eb;border:1px solid #6b7280;padding:14px 18px;font-size:1rem;width:100%" onclick="history.back()"><- Retour</button>
 </div>
 <script>
 const $ = id => document.getElementById(id);
@@ -41,3 +41,4 @@ function maj(d) {
 }
 api().then(maj);
 </script></body></html>
+``` ⚡

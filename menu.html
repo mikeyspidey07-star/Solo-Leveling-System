@@ -1,92 +1,138 @@
 <!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tableau de Bord - Système du Monarque</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            background-color: #050b14;
-            color: #e2e8f0;
-            font-family: 'Courier New', Courier, monospace;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            padding: 15px;
-        }
-        .system-container {
-            width: 100%;
-            max-width: 500px;
-            background: rgba(10, 15, 30, 0.95);
-            border: 2px solid #3b82f6;
-            box-shadow: 0 0 30px rgba(59, 130, 246, 0.6);
-            border-radius: 12px;
-            padding: 25px;
-            text-align: center;
-        }
-        .system-alert { color: #60a5fa; font-weight: bold; letter-spacing: 2px; font-size: 0.85rem; margin-bottom: 15px; }
-        .system-header h1 { font-size: 1.4rem; color: #ffffff; text-shadow: 0 0 10px #3b82f6; margin-bottom: 25px; }
-        .button-group { display: flex; flex-direction: column; gap: 12px; }
-        .sys-btn {
-            background: linear-gradient(135deg, #1e40af, #3b82f6);
-            color: white;
-            border: none;
-            padding: 12px 20px;
-            font-size: 0.95rem;
-            font-weight: bold;
-            font-family: inherit;
-            border-radius: 6px;
-            cursor: pointer;
-            width: 100%;
-            box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
-            transition: 0.3s;
-            text-align: left;
-        }
-        .sys-btn:hover {
-            background: linear-gradient(135deg, #2563eb, #60a5fa);
-            box-shadow: 0 0 25px rgba(96, 165, 250, 0.8);
-        }
-        .red { background: linear-gradient(135deg, #b91c1c, #ef4444) !important; box-shadow: none !important; }
-        .back-btn {
-            background: linear-gradient(135deg, #374151, #4b5563) !important;
-            box-shadow: none !important;
-            text-align: center !important;
-            margin-top: 10px;
-        }
-        .back-btn:hover { background: linear-gradient(135deg, #4b5563, #6b7280) !important; }
-        .badge { background: #facc15; color: #000; border-radius: 10px; padding: 1px 8px; font-size: 0.8rem; margin-left: 6px; }
-    </style>
-</head>
-<body>
-    <div class="system-container">
-        <p class="system-alert">[MENU PRINCIPAL DU MONARQUE]</p>
-        <div class="system-header">
-            <h1>Sélectionnez une option</h1>
-        </div>
-<div class="button-group">
-    <button class="sys-btn" onclick="openPage('quests.html')">1. Quêtes Quotidiennes</button>
-    <button class="sys-btn" onclick="openPage('portes.html')">2. Portes & Raids</button>
-    <button class="sys-btn" onclick="openPage('stats.html')">3. Statuts & Attributs</button>
-    <button class="sys-btn" onclick="openPage('equip.html')">4. Équipement & Inventaire</button>
-    <button class="sys-btn" onclick="openPage('ombres.html')">5. Armée des Ombres</button>
-    <button class="sys-btn" onclick="openPage('shop.html')">6. Boutique du Système</button>
-    <button class="sys-btn" onclick="openPage('evolution.html')">7. Évolution & Statistiques</button>
-    <button class="sys-btn" onclick="openPage('defis.html')">8. Défis & Duels</button>
-    <button class="sys-btn" onclick="openPage('guilde.html')">9. Guildes</button>
-    <button class="sys-btn" onclick="openPage('classement.html')">10. Classement des Chasseurs</button>
-    <button class="sys-btn" onclick="openPage('notifications.html')">11. Notifications<span id="badge" class="badge" style="display:none"></span></button>
-    <button class="sys-btn" onclick="openPage('messages.html')">12. Messagerie</button>
-    <button class="sys-btn back-btn" onclick="openPage('acceuil.php')"><- Retour à l'accueil</button>
-</div>
-    </div>
+<html lang="fr"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Menu principal</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+.cadre{max-width:600px;padding:26px 22px 18px}
+.titre-cadre{display:inline-block;padding:6px 22px;border:1px solid var(--line);font-family:'Orbitron',sans-serif;font-size:.68rem;letter-spacing:.16em;color:var(--ac2);
+  background:var(--tile);text-shadow:0 0 8px var(--fg);clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%)}
+.gros{font-family:'Orbitron',sans-serif;font-weight:900;font-size:clamp(1.6rem,6vw,2.4rem);letter-spacing:.06em;margin:14px 0 2px;color:#fff;text-shadow:0 0 18px var(--fg),0 0 40px var(--fs)}
+.sous{color:var(--ac);font-size:.76rem;letter-spacing:.22em;margin-bottom:12px}
+.pilules{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin:4px 0 14px;padding:7px 20px;border:1px solid var(--line);border-radius:999px;
+  background:rgba(6,24,48,.4);font-size:.92rem;box-shadow:0 0 14px var(--fs)}
+.pilules b{color:#fff;font-family:'Orbitron',sans-serif;font-size:.85rem;text-shadow:0 0 8px var(--fg)}
+.pilules .sep{color:var(--line)}
 
-    <script>
-        function openPage(pageName) { window.location.href = pageName; }
-        fetch('api_Notifications.php').then(r => r.json()).then(d => {
-            if (d && d.badge > 0) { const b = document.getElementById('badge'); b.textContent = d.badge; b.style.display = 'inline'; }
-        }).catch(() => {});
-    </script>
-</body>
-</html>
+/* cartes de catégorie et tuiles : même langage visuel (bordure lumineuse + équerres) */
+.cat,.tuile{
+  position:relative;color:var(--tx);font:inherit;cursor:pointer;transition:.2s;
+  border:1px solid var(--line);border-radius:8px;background-color:var(--tile);
+  box-shadow:0 0 14px var(--fs),inset 0 0 22px var(--fs);
+  background-repeat:no-repeat;
+  background-image:
+    linear-gradient(var(--fb),var(--fb)),linear-gradient(var(--fb),var(--fb)),
+    linear-gradient(var(--fb),var(--fb)),linear-gradient(var(--fb),var(--fb)),
+    linear-gradient(var(--fb),var(--fb)),linear-gradient(var(--fb),var(--fb)),
+    linear-gradient(var(--fb),var(--fb)),linear-gradient(var(--fb),var(--fb));
+  background-position:left 6px top 6px,left 6px top 6px,right 6px top 6px,right 6px top 6px,
+                      left 6px bottom 6px,left 6px bottom 6px,right 6px bottom 6px,right 6px bottom 6px;
+  background-size:14px 2px,2px 14px,14px 2px,2px 14px,14px 2px,2px 14px,14px 2px,2px 14px;
+}
+.cat:hover,.tuile:hover{box-shadow:0 0 28px var(--fg),inset 0 0 28px var(--fs);border-color:var(--ac2);filter:brightness(1.2)}
+.cat{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:18px 24px;margin:12px 0;border-left:4px solid var(--fb)}
+.cat small{display:block;font-family:'Orbitron',sans-serif;font-size:.62rem;letter-spacing:.2em;color:var(--ac);margin-bottom:5px}
+.cat .t{font-family:'Orbitron',sans-serif;font-weight:700;font-size:1.02rem;letter-spacing:.08em;text-shadow:0 0 10px var(--fs)}
+.cat i{font-style:normal;color:var(--ac);font-size:1.5rem;text-shadow:0 0 10px var(--fg)}
+.entete{display:flex;align-items:center;gap:10px;margin:6px 0 4px}
+.entete::before,.entete::after{content:'';flex:1;height:2px;background:linear-gradient(90deg,transparent,var(--fb));box-shadow:0 0 8px var(--fg)}
+.entete::after{transform:scaleX(-1)}
+.entete span{font-family:'Orbitron',sans-serif;font-size:.78rem;letter-spacing:.14em;padding:7px 16px;border:1px solid var(--line);border-radius:4px;background:var(--tile);text-shadow:0 0 8px var(--fg);box-shadow:0 0 14px var(--fs)}
+.grille{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+@media(max-width:480px){.grille{grid-template-columns:repeat(2,1fr)}}
+.tuile{aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px 8px 8px}
+.tuile:hover{transform:translateY(-2px)}
+.num{position:absolute;top:10px;left:14px;font-family:'Orbitron',sans-serif;font-size:.65rem;color:var(--ac);text-shadow:0 0 6px var(--fg)}
+.ico{font-size:2.2rem;line-height:1;filter:grayscale(1) sepia(1) hue-rotate(165deg) saturate(3.5) brightness(1.25) drop-shadow(0 0 7px var(--fb))}
+.violet .ico,body.violet .ico{filter:grayscale(1) sepia(1) hue-rotate(235deg) saturate(3.5) brightness(1.25) drop-shadow(0 0 7px var(--fb))}
+.tl{font-weight:700;font-size:.92rem;line-height:1.15}
+.tg{position:absolute;top:9px;right:12px;font-size:.55rem;font-weight:700;padding:1px 6px;border-radius:8px;border:1px solid;letter-spacing:.05em}
+.tg-ok{color:#34d399;border-color:#34d399}.tg-ko{color:#94a3b8;border-color:#64748b}.tg-rd{background:#ef4444;color:#fff;border-color:#ef4444;box-shadow:0 0 8px #ef4444}
+.cat .tg{position:static}
+.pied{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);display:flex;justify-content:center;gap:18px;flex-wrap:wrap;
+  font-family:'Orbitron',sans-serif;font-size:.66rem;letter-spacing:.1em}
+.pied a{color:var(--ac2);text-decoration:none}.pied a:hover{color:#fff;text-shadow:0 0 10px var(--fb)}
+</style></head>
+<body>
+<div class="cadre">
+  <div class="titre-cadre">[ SYSTÈME DE CHASSE : <span id="nom">…</span> ]</div>
+  <h1 class="gros">MENU PRINCIPAL</h1>
+  <p class="sous" id="sous">[ SÉLECTIONNEZ UNE CATÉGORIE ]</p>
+  <div class="pilules">
+    <span>Niveau <b id="lv">-</b></span><span class="sep">|</span>
+    <span>Rang <b id="rk">-</b></span><span class="sep">|</span>
+    <span>Énergie <b id="en">-</b></span>
+  </div>
+  <div id="vue"></div>
+  <div class="pied"><a href="acceuil.php">← RETOUR À L'ACCUEIL</a><a href="logout.php">DÉCONNEXION</a></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// couleur : bleu (Système) ou violet (Monarque des ombres), reprise par le sous-menu et les pages de la catégorie
+const CATS = [
+  { id: 'statuts', n: '01', couleur: 'bleu', nom: 'STATUTS & PROGRESSION', tuiles: [
+    ['01', '👤', 'Statuts & Attributs', 'stats.html'],
+    ['02', '📜', 'Quêtes Quotidiennes', 'quests.html', 'quete'],
+    ['07', '📈', 'Évolution & Statistiques', 'programme.html']] },
+  { id: 'aventures', n: '02', couleur: 'violet', nom: 'AVENTURES & COMBATS', tuiles: [
+    ['03', '🚪', 'Portes & Raids', 'portes.html', 'portes'],
+    ['05', '👹', 'Armée des Ombres', 'ombres.html'],
+    ['08', '⚔️', 'Défis & Duels', 'defis.html']] },
+  { id: 'equipement', n: '03', couleur: 'bleu', nom: 'ÉQUIPEMENT & SERVICES', tuiles: [
+    ['04', '🎒', 'Équipement & Inventaire', 'equip.html'],
+    ['06', '🏪', 'Boutique du Système', 'shop.html'],
+    ['09', '🏰', 'Guildes', 'guilde.html', 'guilde']] },
+  { id: 'communaute', n: '04', couleur: 'violet', nom: 'COMMUNAUTÉ & MESSAGES', tuiles: [
+    ['10', '🏆', 'Classement des Chasseurs', 'classement.html'],
+    ['11', '🔔', 'Notifications', 'notifications.html', 'notif'],
+    ['12', '✉️', 'Messagerie', 'messages.html', 'msg']] },
+];
+let U = null, notif = 0, msg = 0;
+
+function tuile([n, ico, nom, url, cle]) {
+  let tg = '';
+  if (U) {
+    if (cle === 'quete') tg = U.repos ? '<span class="tg tg-ko">REPOS</span>' : '<span class="tg tg-ok">AUJOURD’HUI</span>';
+    if (cle === 'portes') tg = U.repos ? '<span class="tg tg-ok">OUVERT</span>' : '<span class="tg tg-ko">FERMÉ</span>';
+    if (cle === 'guilde' && U.level < 10) tg = '<span class="tg tg-ko">NIV. 10</span>';
+  }
+  if (cle === 'notif' && notif) tg = `<span class="tg tg-rd">${notif}</span>`;
+  if (cle === 'msg' && msg) tg = `<span class="tg tg-rd">${msg}</span>`;
+  return `<button class="tuile" onclick="location.href='${url}'"><span class="num">${n}.</span>${tg}<span class="ico">${ico}</span><span class="tl">${esc(nom)}</span></button>`;
+}
+function vueMenu() {
+  document.body.classList.remove('violet');
+  $('sous').textContent = '[ SÉLECTIONNEZ UNE CATÉGORIE ]';
+  $('vue').innerHTML = CATS.map(c => {
+    const b = c.id === 'communaute' ? notif + msg : 0;
+    return `<button class="cat ${c.couleur}" onclick="location.hash='${c.id}'"><span><small>CATÉGORIE ${c.n}</small><span class="t">${c.nom}</span></span>
+      ${b ? `<span class="tg tg-rd">${b}</span>` : ''}<i>›</i></button>`;
+  }).join('');
+}
+function vueCat(c) {
+  document.body.classList.toggle('violet', c.couleur === 'violet');      // le sous-menu prend la couleur de sa catégorie
+  $('sous').textContent = '[ SÉLECTIONNEZ UNE OPTION ]';
+  $('vue').innerHTML = `<div class="entete"><span>${c.nom}</span></div><div class="grille">${c.tuiles.map(tuile).join('')}</div>
+    <button class="btn back wide" onclick="location.hash=''">← Retour au menu principal</button>`;
+}
+function route() {
+  const c = CATS.find(x => x.id === location.hash.slice(1));
+  c ? vueCat(c) : vueMenu();
+}
+const j = u => fetch(u).then(r => { if (r.status === 401) { location.href = 'index.php'; return null; } return r.json(); }).catch(() => null);
+
+window.addEventListener('hashchange', route);
+route();
+Promise.all([j('api_Joueur.php'), j('api_Notifications.php'), j('api_Messages.php?resume=1')]).then(([p, n, m]) => {
+  if (!p) return;
+  U = p;
+  $('nom').textContent = String(p.name).toUpperCase();
+  $('lv').textContent = p.level;
+  $('rk').textContent = p.rank;
+  $('en').textContent = p.energie === undefined ? '—' : p.energie + '%';
+  if (n) notif = (n.non_lues || 0) + (n.rappels || []).filter(r => r.lien === 'quests.html').length;
+  if (m && m.non_lus) msg = (m.non_lus.prive || 0) + (m.non_lus.guilde || 0);
+  route();
+});
+</script></body></html>

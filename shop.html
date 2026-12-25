@@ -23,7 +23,7 @@
   <button class="btn wide" id="cb" style="background:linear-gradient(135deg,#d97706,#f59e0b)">Ouvrir un coffre (80 Or)</button>
   <p id="info" style="margin:10px 0;color:#93c5fd"></p>
   <div class="row" style="display:block"><b>🎒 Inventaire</b><br><span id="inv" class="sm"></span><br><span id="red" class="sm"></span></div>
-  <button class="btn back wide" onclick="location.href='menu.html'"><- Retour au Menu</button>
+  <button class="btn back wide" style="background:#374151;color:#e5e7eb;border:1px solid #6b7280;padding:14px 18px;font-size:1rem;width:100%" onclick="history.back()"><- Retour</button>
 </div>
 <script>
 const $ = id => document.getElementById(id);
@@ -69,3 +69,4 @@ $('cb').onclick = () => {
 };
 api().then(maj);
 </script></body></html>
+``` ⚡

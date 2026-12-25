@@ -50,6 +50,7 @@
         }
         .sys-btn:hover { background: linear-gradient(135deg, #4b5563, #6b7280); }
     </style>
+    <link rel="stylesheet" href="theme.css">
 </head>
 <body>
     <div class="system-container">
@@ -66,17 +67,15 @@
             <p>Endurance (END) : <span id="p-end">...</span></p>
             <p>Agilité (AGI) : <span id="p-agi">...</span></p>
         </div>
-
-        <button class="sys-btn" onclick="window.location.href='menu.html'"><- Retour au Menu</button>
+        <button class="sys-btn" onclick="history.back()"><- Retour</button>
     </div>
 
     <script>
     fetch('api_Joueur.php')
-      .then(r => {
+    .then(r => {
         if (r.status === 401) { location.href = 'index.php'; return; }
-        return r.json();
-      })
-      .then(p => {
+        return r.json(); })
+    .then(p => {
         if (!p) return;
         document.getElementById("p-name").textContent = p.name;
         document.getElementById("p-level").textContent = p.level;
@@ -86,7 +85,7 @@
         document.getElementById("p-str").textContent = p.str;
         document.getElementById("p-end").textContent = p.endurance;
         document.getElementById("p-agi").textContent = p.agility;
-      });
+    });
     </script>
 </body>
 </html>
